@@ -3,7 +3,7 @@ import { defineConfig } from 'astro/config';
 import UnoCSS from '@unocss/astro';
 import sitemap from "@astrojs/sitemap";
 import svelte from '@astrojs/svelte';
-import inline from '@playform/inline';
+import criticalCss from './integrations/critical-css.mjs';
 import { EventEmitter } from 'node:events';
 
 EventEmitter.defaultMaxListeners = 20;
@@ -15,10 +15,8 @@ export default defineConfig({
     UnoCSS(),
     sitemap(),
     svelte(),
-    // Critical CSS: 各ページで使う CSS だけを HTML に埋め込み、サイト共通の CSS は描画を止めずに後から読む。
     // ビルド後の HTML を処理するので最後に置く
-    // pruneSource: 共通 CSS は全ページで共有するため、埋め込んだ分を抜き取らせない
-    inline({ Beasties: { pruneSource: false }, Logger: 1 }),
+    criticalCss(),
   ],
   // Cloudflare は Worker を通る経路への先読みを 503 で拒否するため、無駄な通信を出さない
   prefetch: false,

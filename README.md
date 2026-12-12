@@ -43,7 +43,7 @@
 
 | 仕組み | 場所 |
 | :-- | :-- |
-| 各ページに必要な CSS だけを HTML に埋め込み、共通 CSS は後から読む | `@playform/inline`（`astro.config.mjs`） |
+| 各ページに必要な CSS だけを HTML に埋め込み、共通 CSS は後から読む | `beasties`（`integrations/critical-css.mjs`） |
 | 画面サイズ別の画像をビルド時に生成 | `astro:assets` の `<Image>` / `getImage()` |
 | 写真が届くまでのぼかし画像 | `src/lib/lqip.ts` |
 | HTML は古い版を即座に返しつつ裏で更新 | `sws.toml` ＋ Cloudflare の Cache Rule |
@@ -57,7 +57,8 @@
 - **Astro の `prefetch` は無効のままにする。** Cloudflare が Worker を通る経路への先読みを 503 で拒否する（`Cf-Speculation-Refused`）。
 - **アイコンを足すときは、対応する `@iconify-json/<集合名>` も追加する。** 入っていないとエラーにならず、アイコンだけ消える。
 - **UnoCSS の `per-module` モードは使わない。** CSS は減るが、クラスの優先順位が崩れて全ページのレイアウトがずれる。
-- **`@playform/inline` の `pruneSource: false` を外さない。** 全ページで共有する CSS が書き換えられて壊れる。
+- **Critical CSS の処理を並行化しない、`pruneSource: false` を外さない。** 前者はページ間で結果が混ざって必要な CSS が抜け、後者は共有 CSS が書き換えられて壊れる。どちらも読み込み完了後の画面では気づけない。
+- **CSS やビルド設定を変えたら、初期表示も確認する。** DevTools の Network request blocking で `/_astro/*.css` を遮断し、それでもレイアウトが崩れないことを見る。
 
 ### 計測
 
