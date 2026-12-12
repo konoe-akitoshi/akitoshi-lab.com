@@ -21,6 +21,8 @@ export default function criticalCss() {
           preload: 'media',
           // 共通 CSS は全ページで共有するため、埋め込んだ分を抜き取らせない
           pruneSource: false,
+          // 部品の <style> には、操作後に現れる要素（拡大表示やターミナルなど）の規則も入っているので削らせない
+          reduceInlineStyles: false,
           // :where() の中で使われ、要素との照合から漏れるクラス
           allowRules: [/divide-/],
           logLevel: 'warn',
