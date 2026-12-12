@@ -14,7 +14,9 @@
         "typescript": "^6.0.3",
       },
       "devDependencies": {
+        "@iconify-json/carbon": "^1.2.30",
         "@iconify-json/clarity": "^1.2.4",
+        "@iconify-json/codicon": "^1.2.79",
         "@iconify-json/material-symbols": "^1.2.102",
         "@iconify-json/material-symbols-light": "^1.2.103",
         "@iconify-json/mdi": "^1.2.3",
@@ -194,7 +196,11 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.27.4", "", { "os": "win32", "cpu": "x64" }, "sha512-+knoa0BDoeXgkNvvV1vvbZX4+hizelrkwmGJBdT17t8FNPwG2lKemmuMZlmaNQ3ws3DKKCxpb4zRZEIp3UxFCg=="],
 
+    "@iconify-json/carbon": ["@iconify-json/carbon@1.2.30", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-54GoLfi17qzhbdwOAbYvzpRBz2QNYAekghLyEHv1GpQN/Jmd3c/la8T71109n8lfmyWknPcLi/+OTAIT1VL0IA=="],
+
     "@iconify-json/clarity": ["@iconify-json/clarity@1.2.4", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-9hQ405dgvK2b2BWQdAIb/+ayH02k5VE4lKw2456wpjtq+57shHXE4Kk8bFa7RwchQHFuTtJBItVhlU4kjejxDw=="],
+
+    "@iconify-json/codicon": ["@iconify-json/codicon@1.2.79", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-w/mv7G64si4f4ghj7uPG8EbIw+eNMq9VIpt8KpZm4Iy14KaaRqNmafmfOo4yjwf2mHjTeKIqJCpye4DqYkWLPA=="],
 
     "@iconify-json/material-symbols": ["@iconify-json/material-symbols@1.2.102", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-FBD5ikd8mEMCXRVekp271yQdoXrVNXyKHZwst1H8nY5LdB7C2nFJhvkLAl0y7QCrrC+PNxP4mXmpeVljl47q7Q=="],
 

@@ -20,8 +20,8 @@ export default defineConfig({
     // pruneSource: 共通 CSS は全ページで共有するため、埋め込んだ分を抜き取らせない
     inline({ Beasties: { pruneSource: false }, Logger: 1 }),
   ],
-  // 画面に見えているリンク先を先読みし、ページ移動を待たせない
-  prefetch: { prefetchAll: true, defaultStrategy: 'viewport' },
+  // Cloudflare は Worker を通る経路への先読みを 503 で拒否するため、無駄な通信を出さない
+  prefetch: false,
   // Astro 7 の既定 'jsx' はインライン要素間の空白を消すため、従来の圧縮方法を維持する
   compressHTML: true,
   build: {
