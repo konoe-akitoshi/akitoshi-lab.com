@@ -1,19 +1,25 @@
 <script>
   import { onMount } from 'svelte';
 
-  /** @type {{ images: string[] }} */
-  let { images = [] } = $props();
+  /** @type {{ photos: import('../../data/gallery').Photo[] }} */
+  let { photos = [] } = $props();
 
   // 初期値をローカル配列にコピー（Svelte 5警告回避 + 不変性保証）
-  const initialImages = [...images];
+  const initialImages = [...photos];
   const imageCount = initialImages.length;
 
   // 2スロット交互方式：表示中の画像のsrcを変更しない
-  let slotA = $state(initialImages[0] ?? '');
-  let slotB = $state(initialImages[1] ?? initialImages[0] ?? '');
+  let slotA = $state.raw(initialImages[0]);
+  // 2枚目以降は1枚目が表示されてから読み込む（同時に読むと1枚目の表示が遅れる）
+  let slotB = $state.raw();
   let activeSlot = $state('A');
   let transitioning = $state(false);
   let nextIndex = $state(2 % (imageCount || 1));
+
+  let firstImage;
+
+  // object-fit: cover で画面を埋めるため、縦長の画面では高さ側から幅が決まる（写真は主に 3:2）
+  const SIZES = 'max(100vw, 150vh)';
 
   const duration = 10000;
   const transitionDuration = 2000;
@@ -29,8 +35,11 @@
     let timerId = null;
     let active = true;
 
-    const preload = (i) => { new Image().src = initialImages[i] ?? ''; };
-    preload(nextIndex);
+    const preload = (i) => {
+      const image = new Image();
+      image.sizes = SIZES;
+      image.srcset = initialImages[i].srcset;
+    };
 
     const next = () => {
       if (!active) return;
@@ -55,15 +64,28 @@
       }, duration);
     };
 
-    next();
+    const start = () => {
+      if (!active) return;
+      slotB = initialImages[1];
+      next();
+    };
+    if (firstImage?.complete) start();
+    else {
+      firstImage?.addEventListener('load', start, { once: true });
+      firstImage?.addEventListener('error', start, { once: true });
+    }
     return () => { active = false; clearTimeout(timerId); };
   });
 </script>
 
 {#if initialImages.length > 0}
-  <div class="slideshow" style="--t:{transitionDuration}ms;--d:{duration}ms">
+  <div class="slideshow" style="--t:{transitionDuration}ms;--d:{duration}ms;background:center/cover url({initialImages[0].placeholder})">
     <img
-      src={slotA}
+      bind:this={firstImage}
+      src={slotA.src}
+      srcset={slotA.srcset}
+      sizes={SIZES}
+      fetchpriority="high"
       alt=""
       class="slide"
       class:visible={activeSlot === 'A'}
@@ -72,7 +94,9 @@
       decoding="async"
     />
     <img
-      src={slotB}
+      src={slotB?.src}
+      srcset={slotB?.srcset}
+      sizes={SIZES}
       alt=""
       class="slide"
       class:visible={activeSlot === 'B'}

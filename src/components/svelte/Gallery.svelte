@@ -1,18 +1,13 @@
 <script>
-  /**
-   * Progressive AVIF Gallery
-   * @type {{ images: Array<{ src: string, title: string }> }}
-   */
+  /** @type {{ images: import('../../data/gallery').Photo[] }} */
   let { images = [] } = $props();
 
   let currentIndex = $state(0);
   let isModalOpen = $state(false);
-  let imageLoaded = $state(false);
 
   function openModal(index) {
     currentIndex = index;
     isModalOpen = true;
-    imageLoaded = false;
     document.body.style.overflow = 'hidden';
   }
 
@@ -22,12 +17,10 @@
   }
 
   function nextImage() {
-    imageLoaded = false;
     currentIndex = (currentIndex + 1) % images.length;
   }
 
   function prevImage() {
-    imageLoaded = false;
     currentIndex = (currentIndex - 1 + images.length) % images.length;
   }
 
@@ -56,9 +49,13 @@
         <div class="gallery-image-container">
           <img
             src={image.src}
+            srcset={image.srcset}
+            sizes="(min-width: 768px) 25vw, (min-width: 640px) 50vw, 100vw"
+            width={image.width}
+            height={image.height}
             alt={image.title}
             class="gallery-image"
-            loading="lazy"
+            loading={index < 4 ? 'eager' : 'lazy'}
           />
         </div>
       </div>
@@ -102,13 +99,16 @@
       {/if}
 
       <div class="modal-image-container">
-        <img
-          src={images[currentIndex]?.src}
-          alt={images[currentIndex]?.title}
-          class="modal-image"
-          class:loaded={imageLoaded}
-          onload={() => imageLoaded = true}
-        />
+        <!-- ぼかし画像を敷き、原寸（段階表示つきAVIF）は届いた分から重ねて見せる -->
+        {#key currentIndex}
+          <img
+            src={images[currentIndex].original}
+            alt={images[currentIndex]?.title}
+            class="modal-image"
+            style:--ratio={images[currentIndex].width / images[currentIndex].height}
+            style:background-image="url({images[currentIndex].placeholder})"
+          />
+        {/key}
         <div class="modal-caption">
           <p>{images[currentIndex]?.title}</p>
           <span class="image-counter">{currentIndex + 1} / {images.length}</span>
@@ -186,8 +186,6 @@
     position: relative;
     overflow: hidden;
     transition: opacity 0.3s ease;
-    animation: fadeIn 0.8s ease forwards;
-    opacity: 0;
   }
 
   .gallery-item:hover {
@@ -319,16 +317,13 @@
   }
 
   .modal-image {
+    /* 原寸が届く前から表示領域を確保する（縦横比を保って 90vw × 85vh に収める） */
+    width: min(90vw, calc(85vh * var(--ratio)));
+    aspect-ratio: var(--ratio);
     max-width: 100%;
     max-height: 85vh;
     object-fit: contain;
-    opacity: 0;
-    transition: opacity 0.5s ease;
-    width: auto;
-  }
-
-  .modal-image.loaded {
-    opacity: 1;
+    background: center / 100% 100% no-repeat;
   }
 
   .modal-caption {
@@ -339,11 +334,6 @@
     font-weight: 300;
     letter-spacing: 0.05em;
     opacity: 0.8;
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
   }
 
   @keyframes modalFadeIn {

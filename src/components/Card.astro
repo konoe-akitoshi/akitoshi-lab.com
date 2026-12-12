@@ -3,16 +3,19 @@ import { socialLinks } from '../data/social';
 import { Image } from 'astro:assets';
 import Image1 from '../assets/img/back.webp';
 import Avatar from '../assets/img/avatar.webp';
+import { lqip } from '../lib/lqip';
 
 const { github, zenn, x, youtube, facebook, instagram, linkedin } = socialLinks;
 const cardLinks = [github, zenn, x, youtube, facebook, instagram, linkedin];
+const placeholder = await lqip('src/assets/img/back.webp');
 ---
 
-<div class="relative w-full h-96 bg-cover bg-center rounded-lg mb-6 sm:mb-10" style={`background-image: url(${Image1.src});`}>
+<div class="relative w-full h-96 bg-cover bg-center rounded-lg overflow-hidden mb-6 sm:mb-10" style={`background-image: url(${placeholder});`}>
+    <Image src={Image1} alt="" width={640} priority class="absolute inset-0 w-full h-full object-cover" />
     <div class="absolute inset-0 bg-black/60 rounded-lg"></div>
     <div class="absolute inset-0 rounded-lg flex flex-col justify-center items-center text-center lg:flex-row lg:text-left p-6 sm:p-8 lg:p-10 lg:gap-10">
         <div class="w-32 h-32 sm:w-36 sm:h-36 lg:w-40 lg:h-40 rounded-full shadow-lg mb-4 lg:mb-0 overflow-hidden">
-            <Image src={Avatar} width={160} densities={[1, 2]} alt="Avatar" class="w-full h-full object-cover rounded-full" />
+            <Image src={Avatar} width={160} densities={[1, 2]} loading="eager" alt="Avatar" class="w-full h-full object-cover rounded-full" />
         </div>
         <div class="text-white max-w-full lg:max-w-none">
             <h1 class="text-3xl sm:text-4xl lg:text-4xl font-semibold mb-2">Akitoshi Saeki</h1>

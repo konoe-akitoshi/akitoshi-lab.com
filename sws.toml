@@ -1,0 +1,19 @@
+# static-web-server の設定。ポートや公開ディレクトリは環境変数で渡す
+
+[advanced]
+
+# HTML: 60秒だけ新しいとみなし、その後1日は古い版を即座に返しながら裏で更新する。
+# Cloudflare 側では Cache Rule で HTML を「キャッシュ対象」にすると、この指定どおりに動く。
+# （s-maxage を付けると stale-while-revalidate が無効になるので付けない）
+[[advanced.headers]]
+source = "**/*.html"
+headers = { Cache-Control = "public, max-age=60, stale-while-revalidate=86400" }
+
+[[advanced.headers]]
+source = "{/,**/,!(**/*.*)}"
+headers = { Cache-Control = "public, max-age=60, stale-while-revalidate=86400" }
+
+# ファイル名に内容のハッシュが入るもの
+[[advanced.headers]]
+source = "/_astro/**"
+headers = { Cache-Control = "public, max-age=31536000, immutable" }

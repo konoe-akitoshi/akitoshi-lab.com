@@ -1,21 +1,9 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import GalleryComponent from "../components/svelte/Gallery.svelte";
+import { getPhotos } from "../data/gallery";
 
-// Progressive AVIF画像をpublic/から直接取得（Astroの再エンコードをバイパス）
-// Progressive AVIFは1/8→1/2→1/1の3レイヤー構成で、サムネイル不要
-const galleryImages = [
-  { src: '/img/gallery/img1.avif', title: 'img1' },
-  { src: '/img/gallery/img2.avif', title: 'img2' },
-  { src: '/img/gallery/img3.avif', title: 'img3' },
-  { src: '/img/gallery/img4.avif', title: 'img4' },
-  { src: '/img/gallery/木の中の氷.avif', title: '木の中の氷' },
-  { src: '/img/gallery/樹氷.avif', title: '樹氷' },
-  { src: '/img/gallery/港.avif', title: '港' },
-];
-
-// シャッフル
-const shuffledImages = [...galleryImages].sort(() => Math.random() - 0.5);
+const photos = await getPhotos([320, 640, 960]);
 ---
 
 <Layout
@@ -31,7 +19,7 @@ const shuffledImages = [...galleryImages].sort(() => Math.random() - 0.5);
       <div class="w-24 h-[2px] bg-gray-200 rounded mx-auto mb-2"></div>
       <p class="text-[#A0A0A0] text-xs mb-0">作品・風景・記録などのフォトギャラリー</p>
     </div>
-    <GalleryComponent client:load images={shuffledImages} />
+    <GalleryComponent client:load images={photos} />
   </div>
 </Layout>
 

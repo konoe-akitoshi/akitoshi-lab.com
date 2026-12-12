@@ -32,6 +32,24 @@ Cloudflare Worker `akitoshi-lab-failover` runs on the route
 The Worker uses the Workers Free plan. Check the current Cloudflare limit
 before relying on it for a substantially higher traffic volume.
 
+## HTML caching
+
+Cloudflare does not cache HTML by default, so without a Cache Rule every page
+view travels to the on-premises origin. The Worker's `fetch()` goes through the
+zone cache, so no Worker change is needed:
+
+1. Caching > Cache Rules: hostname equals `akitoshi-lab.com`, then
+   **Eligible for cache**, with Edge TTL set to use the origin's
+   `Cache-Control` header.
+2. Enable Smart Tiered Cache.
+
+The origin (`sws.toml`) sends `max-age=60, stale-while-revalidate=86400` for
+HTML, so visitors get the cached page at once while Cloudflare refreshes it in
+the background. Do not add `s-maxage`; it disables `stale-while-revalidate`.
+
+Verify with `curl -I https://akitoshi-lab.com/links`: `CF-Cache-Status` should
+be `HIT` or `UPDATING` on repeated requests, not `DYNAMIC`.
+
 ## Smoke tests
 
 ```sh

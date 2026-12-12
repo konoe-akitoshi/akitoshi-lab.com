@@ -1,0 +1,63 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+
+export interface Work {
+  image: ImageMetadata;
+  title: string;
+  url: string;
+  desc: string;
+  prizes: string[];
+}
+
+interface Props {
+  title: string;
+  works: Work[];
+  /** ページの先頭に来るセクションだけ true。最初のカードの画像を優先して読み込む */
+  priority?: boolean;
+}
+
+const { title, works, priority = false } = Astro.props;
+---
+
+<section class="mb-10">
+  <h2 class="text-3xl mb-4">{title}</h2>
+  <hr class="border-gray-400 mb-4" />
+  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+    {
+      works.map((work, i) => (
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden transform transition-transform hover:scale-105">
+          <a href={work.url} class="no-underline text-black">
+            <!-- sizes は上の grid の列数に合わせる -->
+            <Image
+              src={work.image}
+              alt="work image"
+              width={640}
+              sizes="(min-width: 768px) 210px, (min-width: 640px) 50vw, 100vw"
+              format="avif"
+              quality={60}
+              priority={priority && i === 0}
+              class="w-full h-40 object-cover"
+            />
+            <div class="p-4 flex flex-col justify-between gap-1">
+              <div>
+                <h3 class="text-xl m-0">{work.title}</h3>
+                <p class="text-sm text-gray-600">{work.desc}</p>
+              </div>
+              {work.prizes.length > 0 && (
+                <div class="flex items-center gap-1">
+                  <span class="i-material-symbols-rewarded-ads-outline-rounded text-yellow-500 mr-2" />
+                  <ul class="list-none list-outside p-0">
+                    {work.prizes.map((prize) => (
+                      <li class="text-sm">{prize}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </a>
+        </div>
+      ))
+    }
+  </div>
+</section>

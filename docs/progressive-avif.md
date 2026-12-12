@@ -60,22 +60,20 @@ avifenc --codec aom --layered -s 6 \
 
 ## 実装
 
-### ディレクトリ構成
+### 配置と役割分担
 
-```
-akitoshi-lab.com/
-├── scripts/
-│   └── convert-to-progressive-avif.js  # 変換スクリプト
-├── src/assets/img/
-│   └── gallery/
-│       ├── *.webp, *.jpg, *.jpeg  # 元画像
-│       └── *.avif                  # 変換後（src/assets は Astro が再処理する）
-├── public/img/
-│   └── gallery/
-│       └── *.avif                  # 変換後（public/ は再処理されない）
-└── docs/
-    └── progressive-avif.md         # このドキュメント
-```
+写真は `src/assets/img/gallery/` に置くだけで、トップの背景とギャラリーの両方に載る（`src/data/gallery.ts` が `import.meta.glob` で拾う）。
+
+| 用途 | 画像 | 作り方 |
+|---|---|---|
+| トップの背景・ギャラリー一覧 | 画面サイズ別の AVIF（`srcset`） | ビルド時に `astro:assets` が生成 |
+| 読み込み中のぼかし | 幅20pxの WebP を HTML に埋め込み | `src/lib/lqip.ts` |
+| ギャラリーの拡大表示 | 原寸の Progressive AVIF | 元ファイルをそのまま配信（再エンコードしない） |
+
+以前は `public/` の原寸をそのまま背景に使っていたが、1枚最大4MBあり初回表示が重かった。
+Progressive AVIF は Chromium 系でしか段階表示されないため、初回表示はどのブラウザでも効く `srcset` とぼかし画像で速くし、Progressive は原寸を見せる拡大表示に使う。
+
+変換前の jpg などを同じフォルダに残すと、変換後の avif と二重に掲載されるので注意。
 
 ### 変換スクリプト
 
@@ -107,45 +105,13 @@ node scripts/convert-to-progressive-avif.js
 
 ### Astro での使用
 
-**重要**: Astro の `import.meta.glob` で画像をインポートすると、Sharp による再処理で Progressive レイヤーが失われます。
+`getImage()` / `<Image>` を通した画像は Sharp で再エンコードされ、Progressive レイヤーが失われる。
+レイヤーを残したいときは、インポートした画像の `.src` を直接使う（元ファイルがそのまま出力される）。
 
-**NG（再処理される）**:
-```javascript
-// src/assets からインポートすると再エンコードされる
-const images = import.meta.glob('../assets/img/gallery/*.avif', { eager: true });
-```
-
-**OK（再処理されない）**:
-```javascript
-// public/ から静的パスで参照
-const images = [
-  '/img/gallery/img1.avif',
-  '/img/gallery/img2.avif',
-  // ...
-];
-```
-
-### index.astro の実装例
-
-```astro
----
-// Progressive AVIF画像をpublic/から直接取得（Astroの再エンコードをバイパス）
-const galleryImagePaths = [
-  '/img/gallery/img1.avif',
-  '/img/gallery/img2.avif',
-  // ...
-];
-
-// シャッフル
-let slideImages = [...galleryImagePaths];
-for (let i = slideImages.length - 1; i > 0; i--) {
-  const j = Math.floor(Math.random() * (i + 1));
-  [slideImages[i], slideImages[j]] = [slideImages[j], slideImages[i]];
-}
----
-
-<!-- preload は使わない（Progressive 効果を妨げる） -->
-<BackgroundSlideshow images={slideImages} client:load />
+```typescript
+const files = import.meta.glob<ImageMetadata>('../assets/img/gallery/*.avif', { eager: true, import: 'default' });
+image.src;                          // 元ファイルのまま（Progressive）
+await getImage({ src: image, ... }); // 再エンコードされた縮小版
 ```
 
 ## 検証方法
@@ -232,7 +198,7 @@ dav1d (decoder): 1.5.1
 
 ### Progressive 効果が見えない
 
-1. **Astro が再処理していないか確認**: `public/` フォルダから配信しているか
+1. **Astro が再処理していないか確認**: `getImage()` ではなく、インポートした画像の `.src` を使っているか
 2. **preload を使っていないか確認**: preload は全データを先に取得するため効果を打ち消す
 3. **ブラウザ確認**: Chromium 系（Chrome, Edge）でのみ動作
 4. **ネットワーク速度**: 高速回線では一瞬で読み込まれるため、DevTools で Slow 3G にスロットリング

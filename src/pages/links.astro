@@ -1,7 +1,11 @@
 ---
+import { Image } from 'astro:assets';
 import Layout from "../layouts/Layout.astro";
 import Back from '../assets/img/back.webp';
+import { lqip } from '../lib/lqip';
 import { contact, socialLinks } from '../data/social';
+
+const cardPlaceholder = await lqip('src/assets/img/back.webp');
 
 // アドレス収集ボット対策: メールアドレスは HTML に平文で出さない。
 // 逆順にして base64 にした文字列を置き、表示前のスクリプトで復元する（JS が無いときは [at] 表記）
@@ -55,7 +59,9 @@ const otherLinks = [socialLinks.zenn, socialLinks.youtube, socialLinks.instagram
 >
   <main class="max-w-md mx-auto px-4 pt-10 pb-12">
     <!-- 名刺から開かれるので、カードも名刺と同じ 91:55 -->
-    <section class="relative aspect-[91/55] rounded-lg overflow-hidden bg-cover bg-center mb-8" style={`background-image: url(${Back.src});`}>
+    <!-- 写真が届く前から、ぼかし画像の上で文字が読める -->
+    <section class="relative aspect-[91/55] rounded-lg overflow-hidden mb-8 bg-cover bg-center" style={`background-image: url(${cardPlaceholder});`}>
+      <Image src={Back} alt="" width={640} priority class="absolute inset-0 w-full h-full object-cover" />
       <div class="absolute inset-0" style="background: linear-gradient(to top, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.25) 60%, rgb(0 0 0 / 0.1));"></div>
       <button
         type="button"

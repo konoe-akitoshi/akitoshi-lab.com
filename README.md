@@ -1,67 +1,81 @@
 # akitoshi-lab.com
 
-Akitoshi's personal portfolio website featuring modern Japanese-focused design.
+佐伯 明俊（Akitoshi Saeki）のポートフォリオサイト。<https://akitoshi-lab.com/>
 
-## Tech Stack
+- [Astro](https://astro.build/)（静的サイト生成）/ [Svelte](https://svelte.dev/)（動きのある部品）/ [UnoCSS](https://unocss.dev/) / TypeScript
+- パッケージ管理は [Bun](https://bun.sh/) のみ（npm / pnpm は使わない）
 
-- **Framework**: [Astro](https://astro.build/) - Static Site Generator
-- **Styling**: [UnoCSS](https://unocss.dev/) - Utility-first CSS
-- **Interactive Components**: [Svelte](https://svelte.dev/)
-- **Package Manager**: [pnpm](https://pnpm.io/)
-- **Language**: TypeScript
+## 開発
 
-## 🚀 Project Structure
+| コマンド | 内容 |
+| :-- | :-- |
+| `bun install` | 依存関係のインストール |
+| `bun run dev` | 開発サーバー（<http://localhost:4321>） |
+| `bun run build` | 型チェックと本番ビルド（`dist/`） |
+| `bun run preview` | ビルド結果の確認 |
+| `node --test cloudflare/failover-worker/worker.test.mjs` | 退避用 Worker のテスト |
 
-```text
-/
-├── public/
-│   ├── favicon.ico
-│   ├── favicon.svg
-│   └── img/
-├── src/
-│   ├── assets/
-│   │   └── img/
-│   ├── components/
-│   │   ├── Head.astro
-│   │   ├── Header.astro
-│   │   ├── Footer.astro
-│   │   ├── Card.astro
-│   │   └── svelte/
-│   │       └── Gallery.svelte
-│   ├── layouts/
-│   │   ├── Layout.astro
-│   │   └── WorksDetailLayout.astro
-│   ├── pages/
-│   │   ├── index.astro
-│   │   ├── about.astro
-│   │   ├── works.astro
-│   │   ├── gallery.astro
-│   │   ├── awards/
-│   │   │   └── *.md
-│   │   └── works/
-│   │       └── *.md
-│   └── settings/
-│       └── site-settings.ts
-├── astro.config.mjs
-├── uno.config.ts
-├── CLAUDE.md
-└── package.json
-```
+## 構成
 
-## 🧞 Commands
+| 場所 | 内容 |
+| :-- | :-- |
+| `src/pages/` | ページ。名刺の QR コードは `/links` を開く |
+| `src/content/works/`, `src/content/awards/` | 作品・受賞の記事（Markdown、項目の定義は `src/content.config.ts`） |
+| `src/data/` | SNS・経歴・訪問記録・ギャラリーなどのデータ |
+| `src/components/`, `src/components/svelte/` | 部品 |
+| `src/icons/` | 独自アイコン（`i-lab-<name>`）。[README](src/icons/README.md) |
+| `src/assets/img/` | ビルド時に最適化する画像。写真は `gallery/` に置くだけで載る |
+| `sws.toml` | 配信サーバー（static-web-server）のキャッシュ設定 |
+| `cloudflare/failover-worker/` | 自宅サーバー停止時に Vercel へ切り替える Worker。[README](cloudflare/failover-worker/README.md) |
 
-All commands are run from the root of the project, from a terminal:
+## デプロイ
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `pnpm install`            | Installs dependencies                            |
-| `pnpm run dev`            | Starts local dev server at `localhost:4321`     |
-| `pnpm run build`          | Build production site (includes type checking)  |
-| `pnpm run preview`        | Preview your build locally, before deploying    |
-| `pnpm run astro check`    | Run Astro type checking                          |
+`master` に push すると自動で本番に出る。
 
-## ⚡ Speed
-![image](https://github.com/konoe-akitoshi/akitoshi-lab.com/assets/51017077/bfaf11c0-b1c5-47ff-b1d1-a8071dead5ff)
-![GOLL7uja4AACq3p](https://github.com/konoe-akitoshi/akitoshi-lab.com/assets/51017077/f38cddc2-81f2-4d1b-b467-5ee8fa60df55)
+1. GitHub Actions がビルドし、`master-<日時>-<sha>` のタグでイメージを ghcr.io に push
+2. [infra](https://github.com/konoe-akitoshi/infra) リポジトリの Flux が新しいタグを検知し、`gitops/apps/website-talos` を書き換えて Kubernetes に反映
+
+配信経路: 閲覧者 → Cloudflare（Worker）→ Cloudflare Tunnel → 自宅の Kubernetes → static-web-server
+
+## 表示速度
+
+「読み込みが終わる」より「まず内容が見える」を優先する。目安は FCP 1.8秒以内、LCP 2.5秒以内、HTML は圧縮後およそ 14KB 以内。
+
+| 仕組み | 場所 |
+| :-- | :-- |
+| 各ページに必要な CSS だけを HTML に埋め込み、共通 CSS は後から読む | `@playform/inline`（`astro.config.mjs`） |
+| 画面サイズ別の画像をビルド時に生成 | `astro:assets` の `<Image>` / `getImage()` |
+| 写真が届くまでのぼかし画像 | `src/lib/lqip.ts` |
+| 見えているリンク先の先読み | `prefetch`（`astro.config.mjs`） |
+| HTML は古い版を即座に返しつつ裏で更新 | `sws.toml` ＋ Cloudflare の Cache Rule |
+
+変更するときの注意:
+
+- **Google Fonts を足さない。** Cloudflare Fonts が約280KBの `@font-face` を全ページの HTML に埋め込む。日本語は OS のフォントで表示する。
+- **`<Image>` には `sizes` を付ける。** 実際の表示幅を書かないと、全幅表示とみなされて大きすぎる画像が選ばれる。
+- **`priority` は最初に見える画像1枚だけ。** それ以外は遅延読み込みのままにする。
+- **内容を `opacity: 0` から出す演出や、読み込み完了まで隠す処理を入れない。**
+- **UnoCSS の `per-module` モードは使わない。** CSS は減るが、クラスの優先順位が崩れて全ページのレイアウトがずれる。
+- **`@playform/inline` の `pruneSource: false` を外さない。** 全ページで共有する CSS が書き換えられて壊れる。
+
+### 計測
+
+3G 相当で、変更前と比べる。Chrome DevTools の Network で「3G」、Performance で CPU 4x slowdown を選び、キャッシュを無効にして再読み込みする。スマホの確認には Android エミュレーターの Chrome を使い、`chrome://inspect` から同じ制限をかける（エミュレーターの `-netspeed` は Wi-Fi 側の通信に効かない）。
+
+2026年12月の改善時の値（Android エミュレーター、1.6Mbps / 遅延150ms、本番の経路の遅延を手元で再現）:
+
+| ページ | FCP | LCP |
+| :-- | :-- | :-- |
+| `/links` | 1.8 → 0.5秒 | 3.9 → 1.0秒 |
+| `/` | 1.9 → 0.5秒 | 1.9 → 1.2秒 |
+| `/about` | 1.5 → 0.5秒 | 3.8 → 1.1秒 |
+| `/works` | 1.4 → 0.5秒 | 4.6 → 2.8秒 |
+| `/gallery` | 1.3 → 0.5秒 | 1.3 → 1.3秒 |
+
+## 既知の課題
+
+- 日本からのアクセスが Cloudflare の米国西海岸の拠点に入ることがある（`curl https://akitoshi-lab.com/cdn-cgi/trace` の `colo` で確認できる）。HTML を Cloudflare にキャッシュさせると影響が減る。手順は [Worker の README](cloudflare/failover-worker/README.md#html-caching)。
+- フッターの `/copyright/` `/disclaimer/` `/privacy/` `/inquiry/` はページがなく 404 になる。
+- TypeScript は `@astrojs/check` と `@astrojs/svelte` が 7 に対応するまで 6 系に留める。
 
 © 2022 Akitoshi Saeki
