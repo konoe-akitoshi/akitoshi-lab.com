@@ -1,0 +1,37 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import { render } from 'astro:content';
+import { getImage } from 'astro:assets';
+import Layout from '../../layouts/Layout.astro';
+import DefaultPost from '../../components/blog/templates/DefaultPost.astro';
+import TravelPost from '../../components/blog/templates/TravelPost.astro';
+import { getPosts, templateOf } from '../../lib/posts';
+
+export const getStaticPaths = (async () => {
+  const posts = await getPosts();
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { post } = Astro.props;
+const { title, description, cover } = post.data;
+const { Content, headings } = await render(post);
+const Template = { default: DefaultPost, travel: TravelPost }[templateOf(post)];
+
+const ogImage = cover
+  ? (await getImage({ src: cover, width: 1200, height: 630, fit: 'cover', format: 'jpeg', layout: 'none' })).src
+  : undefined;
+---
+
+<Layout
+  title={`${title} | Akitoshi Lab.`}
+  description={description}
+  ogImage={ogImage}
+  canonicalUrl={new URL(Astro.url.pathname, Astro.site).href}
+  useMainWrapper={false}
+>
+  <Template post={post} headings={headings}>
+    <Content />
+  </Template>
+</Layout>

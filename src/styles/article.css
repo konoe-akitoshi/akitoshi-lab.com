@@ -1,0 +1,157 @@
+/* Markdown から生成された記事本文。クラスを付けられないので要素で指定する */
+.article-body {
+  --line: #d1d5dc;
+  --muted: #4a5565;
+  --link: #1447e6;
+
+  font-size: 1rem;
+  line-height: 1.8;
+  overflow-wrap: break-word;
+}
+
+.article-body > * {
+  margin-block: 1.5rem;
+}
+
+.article-body > :first-child {
+  margin-top: 0;
+}
+
+/* 固定ヘッダーに見出しが隠れないようにする */
+.article-body :is(h2, h3, h4, h5, h6, [id]) {
+  scroll-margin-top: 6rem;
+}
+
+.article-body :is(h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.article-body h2 {
+  margin-block: 4rem 1rem;
+  font-size: 1.5rem;
+}
+
+.article-body h3 {
+  margin-block: 2.5rem 0.75rem;
+  font-size: 1.25rem;
+}
+
+.article-body h4 {
+  margin-block: 2rem 0.5rem;
+  font-size: 1.125rem;
+}
+
+.article-body a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+.article-body a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.article-body :is(ul, ol) {
+  padding-left: 1.5rem;
+}
+
+.article-body ul {
+  list-style: disc;
+}
+
+.article-body ol {
+  list-style: decimal;
+}
+
+.article-body li {
+  margin-block: 0.5rem;
+}
+
+.article-body .contains-task-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+.article-body blockquote {
+  padding-left: 1.25rem;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+
+.article-body :is(blockquote, details) > * + * {
+  margin-top: 0.75rem;
+}
+
+.article-body img {
+  height: auto;
+  border-radius: 6px;
+}
+
+.article-body hr {
+  margin-block: 3rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.article-body :not(pre) > code {
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
+  background: #e5e7eb;
+  font-size: 0.875em;
+}
+
+.article-body pre {
+  padding: 1rem 1.5rem;
+  border-radius: 10px;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+/* 狭い画面では表だけを横に動かす */
+.article-body table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.article-body :is(th, td) {
+  min-width: 6rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.article-body th {
+  font-weight: 600;
+}
+
+.article-body summary {
+  padding-block: 0.5rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.article-body .footnotes {
+  margin-top: 3rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* 広い画面では本文を一段下げ、大見出しだけを題名と同じ左端に出す。
+   節の切れ目を、線や箱でなく段落の位置で見せる */
+@media (min-width: 1024px) {
+  .article-body {
+    padding-left: 2.5rem;
+  }
+
+  .article-body h2:not(.sr-only) {
+    margin-left: -2.5rem;
+  }
+}

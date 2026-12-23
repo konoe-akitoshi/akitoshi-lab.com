@@ -1,0 +1,33 @@
+---
+import type { MarkdownHeading } from 'astro';
+import { Image } from 'astro:assets';
+import DefaultPost from './DefaultPost.astro';
+import type { Post } from '../../../lib/posts';
+
+// DefaultPost との違いは、題名の上に表紙を出すことだけ。本文より目立たないよう、本文の幅のまま高さを抑える
+interface Props {
+  post: Post;
+  headings: MarkdownHeading[];
+}
+
+const { post, headings } = Astro.props;
+const { cover } = post.data;
+---
+
+<DefaultPost post={post} headings={headings}>
+  {cover && (
+    <Image
+      slot="cover"
+      src={cover}
+      alt=""
+      width={1280}
+      height={720}
+      sizes="(min-width: 1024px) 712px, (min-width: 768px) 728px, calc(100vw - 40px)"
+      format="avif"
+      quality={60}
+      priority
+      class="mb-8 w-full h-56 sm:h-72 object-cover rounded-lg"
+    />
+  )}
+  <slot />
+</DefaultPost>

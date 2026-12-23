@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
+import { categoryIds, templateNames } from './data/blog';
 
 const works = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/works' }),
@@ -22,4 +23,35 @@ const awards = defineCollection({
   }),
 });
 
-export const collections = { works, awards };
+const blog = defineCollection({
+  loader: glob({
+    pattern: '**/*.md',
+    base: './src/content/blog',
+    // 標準の変換は記号を取り除くため、「C#」と「C」が同じ URL になり片方が黙って消える。使える文字を絞って防ぐ
+    generateId: ({ entry }) => {
+      const id = entry.replace(/(\/index)?\.md$/, '');
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) {
+        throw new Error(`ブログのフォルダ名「${id}」は使えません。小文字の英数字とハイフンだけにしてください（例: my-first-post）`);
+      }
+      return id;
+    },
+  }),
+  schema: ({ image }) =>
+    z.object({
+      title: z.string(),
+      description: z.string(),
+      pubDate: z.coerce.date(),
+      updatedDate: z.coerce.date().optional(),
+      category: z.enum(categoryIds).optional(),
+      // 省略するとカテゴリの標準の見せ方になる
+      template: z.enum(templateNames).optional(),
+      // タグは URL とフォルダ名になる（/blog/tags/<tag>/）。これらの記号が入るとページが開けない
+      tags: z
+        .array(z.string().regex(/^[^/\\#?%:*"<>|]+$/, 'タグに / \\ # ? % : * " < > | は使えません（例: C# は CSharp）'))
+        .default([]),
+      cover: image().optional(),
+      draft: z.boolean().default(false),
+    }),
+});
+
+export const collections = { works, awards, blog };

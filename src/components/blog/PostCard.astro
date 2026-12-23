@@ -1,0 +1,55 @@
+---
+import { Image } from 'astro:assets';
+import FormattedDate from './FormattedDate.astro';
+import PostTopics from './PostTopics.astro';
+import { templateOf, type Post } from '../../lib/posts';
+
+interface Props {
+  post: Post;
+  /** 最初に見える1枚だけ true */
+  priority?: boolean;
+}
+
+const { post, priority = false } = Astro.props;
+const { title, description, category, tags, pubDate, cover, draft } = post.data;
+// 記事ページに表紙を出すテンプレートだけ、一覧でも写真を出す
+const photo = templateOf(post) === 'travel' ? cover : undefined;
+// 写真がないときは、同じ枠に説明文の最初の一文を置く
+const lead = description.split('。')[0];
+---
+
+{/* 題名のリンクを ::after で全体に広げ、カテゴリとタグはその上（z-1）に置いて別々に押せるようにする */}
+<article class="relative sm:flex sm:gap-6">
+  <div class="aspect-video rounded-md overflow-hidden bg-gray-200/60 mb-4 sm:mb-0 sm:w-64 sm:shrink-0 sm:self-start">
+    {photo ? (
+      <Image
+        src={photo}
+        alt=""
+        width={640}
+        height={360}
+        sizes="(min-width: 640px) 256px, calc(100vw - 40px)"
+        format="avif"
+        quality={60}
+        priority={priority}
+        class="w-full h-full object-cover"
+      />
+    ) : (
+      <div class="w-full h-full flex items-center justify-center px-6">
+        <p class="m-0 text-sm leading-relaxed text-center text-balance text-gray-600 line-clamp-4">「{lead}」</p>
+      </div>
+    )}
+  </div>
+  <div class="min-w-0 sm:flex-1">
+    <div class="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
+      <FormattedDate date={pubDate} />
+      {draft && <span>下書き</span>}
+    </div>
+    <h2 class="m-0 mt-1.5 sm:mt-1 text-lg font-medium leading-snug">
+      <a
+        href={`/blog/${post.id}/`}
+        class="text-text no-underline hover:underline underline-offset-4 decoration-1 outline-none after:content-[''] after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-blue-700"
+      >{title}</a>
+    </h2>
+    <PostTopics category={category} tags={tags} class="mt-2.5 sm:mt-2" />
+  </div>
+</article>

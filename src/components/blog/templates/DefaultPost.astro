@@ -1,0 +1,57 @@
+---
+import type { MarkdownHeading } from 'astro';
+import PostFooter from '../PostFooter.astro';
+import PostMeta from '../PostMeta.astro';
+import Toc from '../Toc.astro';
+import type { Post } from '../../../lib/posts';
+import '../../../styles/article.css';
+
+interface Props {
+  post: Post;
+  headings: MarkdownHeading[];
+}
+
+const { post, headings } = Astro.props;
+const { title } = post.data;
+// 脚注の見出し（footnote-label）は読み上げ用で画面に出ないので、目次からも除く
+const tocHeadings = headings.filter(
+  ({ depth, slug }) => (depth === 2 || depth === 3) && slug !== 'footnote-label',
+);
+const showToc = tocHeadings.length > 1;
+---
+
+<main class:list={['mx-auto px-5 pt-10 pb-24', showToc ? 'max-w-3xl lg:max-w-5xl' : 'max-w-3xl']}>
+  {/* 広い画面では、1段目に題名、2段目に本文と目次を並べ、目次の始まりを本文にそろえる */}
+  <article class:list={[showToc && 'lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-x-12']}>
+    <header class="mb-10 min-w-0 lg:col-start-1">
+      {/* 表紙（TravelPost が使う） */}
+      <slot name="cover" />
+      <h1 class="m-0 text-3xl sm:text-4xl font-medium leading-tight text-balance break-words">{title}</h1>
+      <PostMeta post={post} />
+    </header>
+
+    <div class="min-w-0 lg:col-start-1">
+      {showToc && (
+        <details class="mb-10 lg:hidden">
+          <summary class="py-3 text-sm font-medium cursor-pointer">目次</summary>
+          <nav aria-label="目次"><Toc headings={tocHeadings} /></nav>
+        </details>
+      )}
+
+      <div class="article-body">
+        <slot />
+      </div>
+
+      <PostFooter post={post} />
+    </div>
+
+    {showToc && (
+      <aside class="hidden lg:block">
+        <nav class="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto" aria-label="目次">
+          <p class="m-0 mb-2 text-sm font-medium leading-7">目次</p>
+          <Toc headings={tocHeadings} />
+        </nav>
+      </aside>
+    )}
+  </article>
+</main>

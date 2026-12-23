@@ -1,0 +1,36 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import Layout from '../../../../layouts/Layout.astro';
+import CategoryNav from '../../../../components/blog/CategoryNav.astro';
+import PostList from '../../../../components/blog/PostList.astro';
+import { categories, categoryIds } from '../../../../data/blog';
+import { getPosts, pageTitle, PAGE_SIZE } from '../../../../lib/posts';
+
+export const getStaticPaths = (async ({ paginate }) => {
+  const posts = await getPosts();
+  return categoryIds.flatMap((category) => {
+    const inCategory = posts.filter((post) => post.data.category === category);
+    if (inCategory.length === 0) return [];
+    return paginate(inCategory, { params: { category }, props: { category }, pageSize: PAGE_SIZE });
+  });
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { page, category } = Astro.props;
+const { label } = categories[category];
+---
+
+<Layout
+  title={`${pageTitle(`${label}の記事`, page.currentPage)} | Akitoshi Lab.`}
+  description={`「${label}」の記事一覧`}
+  canonicalUrl={new URL(Astro.url.pathname, Astro.site).href}
+  useMainWrapper={false}
+>
+  <main class="max-w-3xl mx-auto px-5 pt-10 pb-24">
+    {/* 切り替えても見出しが動かないよう、Blog のまま変えない */}
+    <h1 class="text-3xl mb-6">Blog<span class="sr-only">: {label}</span></h1>
+    <CategoryNav current={category} />
+    <PostList page={page} />
+  </main>
+</Layout>

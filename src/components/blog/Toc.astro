@@ -1,0 +1,17 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  headings: MarkdownHeading[];
+}
+
+const { headings } = Astro.props;
+---
+
+<ul class="list-none m-0 p-0 text-sm leading-snug">
+  {headings.map(({ depth, slug, text }) => (
+    <li class:list={[depth === 3 && 'pl-4']}>
+      <a href={`#${slug}`} class="block py-2 text-gray-600 hover:text-text no-underline">{text}</a>
+    </li>
+  ))}
+</ul>

@@ -1,0 +1,31 @@
+---
+import type { Page } from 'astro';
+import PostCard from './PostCard.astro';
+import type { Post } from '../../lib/posts';
+
+interface Props {
+  page: Page<Post>;
+}
+
+const { page } = Astro.props;
+const linkClass =
+  'inline-flex items-center min-h-11 text-gray-600 hover:text-text no-underline hover:underline underline-offset-4';
+---
+
+{page.data.length === 0 ? (
+  <p class="text-gray-600">記事はまだありません。</p>
+) : (
+  <ul class="list-none m-0 p-0 grid gap-14 sm:gap-10">
+    {page.data.map((post, i) => (
+      <li><PostCard post={post} priority={i === 0} /></li>
+    ))}
+  </ul>
+)}
+
+{page.lastPage > 1 && (
+  <nav class="mt-12 grid grid-cols-3 items-center text-sm" aria-label="ページ送り">
+    <div>{page.url.prev && <a href={page.url.prev} rel="prev" class={linkClass}>新しい記事</a>}</div>
+    <span class="text-center text-gray-600 tabular-nums">{page.currentPage} / {page.lastPage}</span>
+    <div class="text-right">{page.url.next && <a href={page.url.next} rel="next" class={linkClass}>古い記事</a>}</div>
+  </nav>
+)}

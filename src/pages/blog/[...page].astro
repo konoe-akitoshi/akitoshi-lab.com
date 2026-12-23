@@ -1,0 +1,26 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import Layout from '../../layouts/Layout.astro';
+import CategoryNav from '../../components/blog/CategoryNav.astro';
+import PostList from '../../components/blog/PostList.astro';
+import { getPosts, pageTitle, PAGE_SIZE } from '../../lib/posts';
+
+export const getStaticPaths = (async ({ paginate }) =>
+  paginate(await getPosts(), { pageSize: PAGE_SIZE })) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { page } = Astro.props;
+---
+
+<Layout
+  title={`${pageTitle('Blog', page.currentPage)} | Akitoshi Lab.`}
+  canonicalUrl={new URL(Astro.url.pathname, Astro.site).href}
+  useMainWrapper={false}
+>
+  <main class="max-w-3xl mx-auto px-5 pt-10 pb-24">
+    <h1 class="text-3xl mb-6">Blog</h1>
+    <CategoryNav />
+    <PostList page={page} />
+  </main>
+</Layout>

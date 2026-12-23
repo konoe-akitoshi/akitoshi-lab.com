@@ -21,12 +21,39 @@
 | :-- | :-- |
 | `src/pages/` | ページ。名刺の QR コードは `/links` を開く |
 | `src/content/works/`, `src/content/awards/` | 作品・受賞の記事（Markdown、項目の定義は `src/content.config.ts`） |
+| `src/content/blog/` | ブログの記事（Markdown）。書き方は[ブログ](#ブログ) |
 | `src/data/` | SNS・経歴・訪問記録・ギャラリーなどのデータ |
 | `src/components/`, `src/components/svelte/` | 部品 |
 | `src/icons/` | 独自アイコン（`i-lab-<name>`）。[README](src/icons/README.md) |
 | `src/assets/img/` | ビルド時に最適化する画像。写真は `gallery/` に置くだけで載る |
 | `sws.toml` | 配信サーバー（static-web-server）のキャッシュ設定 |
 | `cloudflare/failover-worker/` | 自宅サーバー停止時に Vercel へ切り替える Worker。[README](cloudflare/failover-worker/README.md) |
+
+## ブログ
+
+`src/content/blog/<URLになる英語の名前>/index.md` を作ると `/blog/<名前>/` に載る。名前は小文字の英数字とハイフンだけ（ほかの文字はビルドで止まる）。公開後は変えない。変えるときは `astro.config.mjs` の `redirects` で古い URL から転送する。`markdown-sample` をコピーして始めるとよい（下書きなので本番には出ない。`bun run dev` で見られる）。
+
+```yaml
+title: "題名"
+description: "一覧・検索結果・RSS に出る説明。最初の一文が一覧に出る"
+pubDate: 2026-12-24
+updatedDate: 2026-12-25        # 任意
+category: tech                 # 任意。種類は src/data/blog.ts
+template: default              # 任意。カテゴリの標準の見せ方を、この記事だけ変える
+tags: ["Network", "Astro"]     # 任意。/blog/tags/<タグ>/ ができる
+cover: "./cover.jpg"           # 任意。SNS で共有したときの画像。travel では一覧と記事にも出る
+draft: true                    # 任意。本番に出さない
+```
+
+- **カテゴリ**は記事の分類（1記事に1つ）、**テンプレート**は見せ方。カテゴリごとの標準のテンプレートは `src/data/blog.ts` で決め、記事の `template` で上書きできる。
+  - `default`: 表紙を出さない。一覧では、写真の枠に `description` の最初の一文が入る
+  - `travel`: `default` に、題名の上の表紙と、一覧の写真を足したもの。`travel-sample` が見本
+  - 増やすときは `src/components/blog/templates/` に部品を足し、`src/data/blog.ts` と `src/pages/blog/[slug].astro` に登録する
+- 本文の見出しは `##` から始める（`#` は題名が使う）。`##` と `###` が目次になる。
+- 画像は記事と同じフォルダに置き、`![説明](./photo.jpg)` と書く。**幅は1600px以下に縮めてから置く。** Markdown の画像には `sizes` を指定できず、広い画面では元の大きさの版が読み込まれるため（`cover` はどの大きさでもよい）。
+- 下書きのページは本番に出ないが、使った画像の元ファイルは出力に入る（Astro の仕様）。見せたくない写真は、公開するまで置かない。位置情報（EXIF）も消しておく。
+- 記法は Astro 標準の Markdown（表・脚注・タスクリスト・コードの色付け）。独自のプラグインは入れていない。折りたたみは `<details>` を直接書く。
+- 本文の見た目は `src/styles/article.css`。RSS は `/rss.xml`。
 
 ## デプロイ
 

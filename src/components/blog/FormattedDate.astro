@@ -1,0 +1,16 @@
+---
+interface Props {
+  date: Date;
+}
+
+const { date } = Astro.props;
+// frontmatter の日付は UTC の0時として読まれるため、表示も UTC に揃える
+const label = date.toLocaleDateString('ja-JP', {
+  timeZone: 'UTC',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+---
+
+<time datetime={date.toISOString().slice(0, 10)}>{label}</time>

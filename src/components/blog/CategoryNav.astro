@@ -1,0 +1,38 @@
+---
+import { categories, categoryIds, type CategoryId } from '../../data/blog';
+import { categoryUrl, getPosts } from '../../lib/posts';
+
+interface Props {
+  current?: CategoryId;
+}
+
+const { current } = Astro.props;
+const posts = await getPosts();
+// 記事のないカテゴリは出さない
+const used = categoryIds.filter((id) => posts.some((post) => post.data.category === id));
+const items = [
+  { href: '/blog/', label: 'すべて', color: undefined, active: !current },
+  ...used.map((id) => ({ href: categoryUrl(id), label: categories[id].label, color: categories[id].color, active: id === current })),
+];
+---
+
+{used.length > 0 && (
+  <nav class="mb-10 border-b border-gray-300" aria-label="カテゴリ">
+    <ul class="list-none m-0 p-0 flex flex-wrap gap-x-6 text-sm">
+      {items.map(({ href, label, color, active }) => (
+        <li>
+          <a
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            style={active ? { color } : undefined}
+            class:list={[
+              // 選択中の線を、下の罫線に重ねる
+              'inline-flex items-center min-h-11 -mb-px border-b-2 no-underline',
+              active ? 'border-current font-medium' : 'border-transparent text-gray-600 hover:text-text',
+            ]}
+          >{label}</a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)}

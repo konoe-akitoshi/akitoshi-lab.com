@@ -1,0 +1,16 @@
+---
+import FormattedDate from './FormattedDate.astro';
+import type { Post } from '../../lib/posts';
+
+interface Props {
+  post: Post;
+}
+
+const { pubDate, updatedDate, draft } = Astro.props.post.data;
+---
+
+<div class="mt-4 flex flex-wrap items-center gap-x-4 text-sm text-gray-600">
+  <FormattedDate date={pubDate} />
+  {updatedDate && <span><FormattedDate date={updatedDate} /> 更新</span>}
+  {draft && <span class="font-medium">下書き（公開されません）</span>}
+</div>
