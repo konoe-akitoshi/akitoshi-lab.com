@@ -38,6 +38,9 @@ const showToc = tocHeadings.length > 1;
         </details>
       )}
 
+      {/* 本文の前に置くもの（TravelPost が使う） */}
+      <slot name="lead" />
+
       <div class="article-body">
         <slot />
       </div>

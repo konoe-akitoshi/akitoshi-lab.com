@@ -1,0 +1,217 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { geoArea, geoMercator, geoPath } from 'd3-geo';
+import { feature } from 'topojson-client';
+import type { MultiPolygon } from 'geojson';
+import type { GeometryCollection, Topology } from 'topojson-specification';
+import landTopology from 'world-atlas/land-10m.json';
+import { categories } from '../../data/blog';
+
+// 旅行の行程を、地図と時刻の並びで見せる。どちらもビルド時に描くので、JavaScript は使わない。
+// 線の描き方は地図と行程で同じにし、自分の力で進んだ区間だけを太く色付きにする
+type Leg = CollectionEntry<'timelines'>['data']['legs'][number];
+
+interface Props {
+  legs: Leg[];
+}
+
+const { legs } = Astro.props;
+
+const modes = {
+  walk: { label: '徒歩', line: 'self' },
+  bike: { label: '自転車', line: 'self' },
+  train: { label: '列車', line: 'ride' },
+  bus: { label: 'バス', line: 'ride' },
+  car: { label: '車', line: 'ride' },
+  ship: { label: '船', line: 'ride' },
+  plane: { label: '飛行機', line: 'plane' },
+} as const satisfies Record<Leg['mode'], { label: string; line: string }>;
+
+// ---------- 地図 ----------
+const width = 280;
+const height = 340;
+const toLngLat = ([lat, lng]: Leg['path'][number]): [number, number] => [lng, lat];
+const lineOf = (leg: Leg) => ({ type: 'LineString' as const, coordinates: leg.path.map(toLngLat) });
+
+// 飛行機の行き先まで入れると現地が小さくなるので、地上の区間に合わせ、飛行機の線は端で切る
+const ground = legs.filter(({ mode }) => mode !== 'plane');
+const area = { type: 'MultiLineString' as const, coordinates: (ground.length ? ground : legs).map((leg) => lineOf(leg).coordinates) };
+const projection = geoMercator().fitExtent([[48, 40], [width - 48, height - 40]], area);
+// 短い移動だけの日に寄りすぎると、どこなのか分からなくなる。海岸線が入るよう、地図の幅は150kmより狭くしない
+const center = projection.invert!([width / 2, height / 2])!;
+const maxScale = (6371 * Math.cos((center[1] * Math.PI) / 180) * width) / 150;
+if (projection.scale() > maxScale) {
+  projection.scale(maxScale).translate([0, 0]);
+  const [x, y] = projection(center)!;
+  projection.translate([width / 2 - x, height / 2 - y]);
+}
+projection.clipExtent([[-10, -10], [width + 10, height + 10]]);
+const draw = geoPath(projection).digits(1);
+
+const topology = landTopology as unknown as Topology;
+const land = feature(topology, topology.objects.land as GeometryCollection<object>)
+  .features.flatMap(({ geometry }) => (geometry as MultiPolygon).coordinates)
+  .map((coordinates) => ({ type: 'Polygon' as const, coordinates }))
+  // ごく小さい島には、丸めで向きが裏返り、地球全体を塗る形になったものがある
+  .filter((polygon) => geoArea(polygon) < 2 * Math.PI)
+  .map((polygon) => draw(polygon) ?? '')
+  .join('');
+const routes = legs.map((leg) => ({ line: modes[leg.mode].line, d: draw(lineOf(leg)) ?? '' }));
+
+// 印を付ける所。地上で最後に着いた所
+const goalLeg = legs.findLast(({ mode }) => mode !== 'plane') ?? legs.at(-1)!;
+const [goalX, goalY] = projection(toLngLat(goalLeg.path.at(-1)!))!;
+// 地名が道筋に重ならないよう、来た方向の反対側に出す
+const [fromX] = projection(toLngLat(goalLeg.path[0]!))!;
+const nameOnLeft = fromX > goalX;
+
+// ---------- 行程 ----------
+const dayFormat = new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'UTC' });
+const clock = (time: string) => time.slice(11).replace(/^0/, '');
+/** 時差のある移動では正しい所要時間にならないので、同じ時刻帯の記録だけを前提にする */
+const duration = ({ start, end }: Leg) => {
+  const minutes = (Date.parse(`${end}Z`) - Date.parse(`${start}Z`)) / 60_000;
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60];
+  return [h && `${h}時間`, m && `${m}分`].filter(Boolean).join('');
+};
+
+const days = Object.entries(Object.groupBy(legs, ({ start }) => start.slice(0, 10))).map(([date, dayLegs = []]) => ({
+  date,
+  label: dayFormat.format(new Date(date)),
+  legs: dayLegs.map((leg, i) => ({
+    ...leg,
+    isGoal: leg === goalLeg,
+    // 着いた所からそのまま次へ動いたときは、地名を2回書かない
+    continues: dayLegs[i + 1]?.from === leg.to,
+    continued: dayLegs[i - 1]?.to === leg.from,
+    next: dayLegs[i + 1],
+  })),
+}));
+---
+
+<section class="mb-12 py-6 border-y border-gray-300 sm:flex sm:gap-x-10" aria-label="行程" style={{ '--trip': categories.travel.color }}>
+  <svg viewBox={`0 0 ${width} ${height}`} class="block w-full max-w-70 h-auto mx-auto mb-6 sm:m-0 sm:shrink-0 sm:self-start" role="img" aria-label={`${goalLeg.to}までの道筋の地図`}>
+    <path class="land" d={land} />
+    {routes.map(({ line, d }) => <path class:list={['route', line]} d={d} />)}
+    <circle cx={goalX} cy={goalY} r="4" class="goal" />
+    <text x={goalX + (nameOnLeft ? 6 : 10)} y={goalY - 12} text-anchor={nameOnLeft ? 'end' : 'start'} class="goal-name">{goalLeg.to}</text>
+  </svg>
+
+  <div class="min-w-0 flex-1">
+    <ol class="m-0 p-0 list-none text-sm">
+      {days.map((day) => (
+        <li class="mt-5 first:mt-0">
+          <p class="m-0 mb-1 font-medium"><time datetime={day.date}>{day.label}</time></p>
+          <ol class="m-0 p-0 list-none">
+            {day.legs.map((leg) => (
+              <li>
+                {!leg.continued && (
+                  <p class="stop"><time>{clock(leg.start)}</time><span class="dot" /><span>{leg.from}</span></p>
+                )}
+                <p class="leg">
+                  <span class:list={['bar', modes[leg.mode].line]} />
+                  <span>{modes[leg.mode].label} {leg.km}km<span class="ml-3">{duration(leg)}</span></span>
+                </p>
+                <p class="stop">
+                  <time>{clock(leg.end)}</time><span class="dot" />
+                  <span class:list={[leg.isGoal && 'font-medium text-[var(--trip)]']}>
+                    {leg.to}
+                    {leg.continues && <span class="ml-3 font-normal text-gray-600">{clock(leg.next!.start)} 発</span>}
+                  </span>
+                </p>
+              </li>
+            ))}
+          </ol>
+        </li>
+      ))}
+    </ol>
+    <p class="m-0 mt-5 text-xs leading-relaxed text-gray-600">Google マップのタイムラインの記録から。地図の線は、大まかな位置です。</p>
+  </div>
+</section>
+
+<style>
+  .land {
+    fill: #e3e8ed;
+  }
+
+  .route {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .route.self {
+    stroke: var(--trip);
+    stroke-width: 3.5;
+  }
+
+  .route.ride {
+    stroke: #6a7282;
+    stroke-width: 1.5;
+  }
+
+  .route.plane {
+    stroke: #6a7282;
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+  }
+
+  .goal {
+    fill: #fff;
+    stroke: var(--trip);
+    stroke-width: 2.5;
+  }
+
+  .goal-name {
+    fill: #101828;
+    font-size: 13px;
+    font-weight: 500;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linejoin: round;
+  }
+
+  .stop,
+  .leg {
+    display: grid;
+    grid-template-columns: 2.75rem 0.5rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+    margin: 0;
+    line-height: 1.5rem;
+  }
+
+  .stop time {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dot {
+    align-self: center;
+    justify-self: center;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #6a7282;
+  }
+
+  .leg {
+    color: #4a5565;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar {
+    grid-column: 2;
+    justify-self: center;
+    border-left: 1.5px solid #6a7282;
+  }
+
+  .bar.self {
+    border-left: 3.5px solid var(--trip);
+    border-radius: 2px;
+  }
+
+  .bar.plane {
+    border-left: 1px dashed #6a7282;
+  }
+</style>
