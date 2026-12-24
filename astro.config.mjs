@@ -18,6 +18,16 @@ export default defineConfig({
     // ビルド後の HTML を処理するので最後に置く
     criticalCss(),
   ],
+  // 旧ブログ（blog.akitoshi-lab.com/posts/<ID>）から移した記事。外部に残るリンクを新しい URL へ送る
+  redirects: {
+    '/posts/40994157-b89f-45e7-940a-3dcd6588b5bb': '/blog/om-d-e-m1-lcd/',
+    '/posts/9f599b4a-512d-4857-bf6e-01ea6f5d48df': '/blog/honzawa-onsen-1/',
+    '/posts/c0e4de26-f09d-4424-9bf2-def0465a1ad8': '/blog/sei-no-6-jikan-2024/',
+    '/posts/a1f6e84d-a040-4fb0-945a-c63b22e1d32a': '/blog/soya-2024-day1/',
+    '/posts/d76d5506-6acc-4020-b256-ff13cfb37e7c': '/blog/r720xd-fan-control/',
+    '/posts/0b4daa90-8fb0-4bab-bbb8-4cb679a7d2eb': '/blog/deep-kyoto/',
+    '/posts/802fd39a-2f52-429d-a0c9-4208a33d7e1b': '/blog/viva-la-vida/',
+  },
   // Cloudflare は Worker を通る経路への先読みを 503 で拒否するため、無駄な通信を出さない
   prefetch: false,
   // Astro 7 の既定 'jsx' はインライン要素間の空白を消すため、従来の圧縮方法を維持する
