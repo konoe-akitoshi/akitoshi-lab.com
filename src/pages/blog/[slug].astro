@@ -5,6 +5,7 @@ import { getImage } from 'astro:assets';
 import Layout from '../../layouts/Layout.astro';
 import DefaultPost from '../../components/blog/templates/DefaultPost.astro';
 import TravelPost from '../../components/blog/templates/TravelPost.astro';
+import { OG_SIZE, usesCoverAsIs } from '../../lib/og-image';
 import { getPosts, templateOf } from '../../lib/posts';
 
 export const getStaticPaths = (async () => {
@@ -19,9 +20,10 @@ const { title, description, cover } = post.data;
 const { Content, headings } = await render(post);
 const Template = { default: DefaultPost, travel: TravelPost }[templateOf(post)];
 
-const ogImage = cover
-  ? (await getImage({ src: cover, width: 1200, height: 630, fit: 'cover', format: 'jpeg', layout: 'none' })).src
-  : undefined;
+const ogImage =
+  cover && usesCoverAsIs(post)
+    ? (await getImage({ src: cover, ...OG_SIZE, fit: 'cover', format: 'jpeg', layout: 'none' })).src
+    : `/blog/${post.id}/og.jpg`;
 ---
 
 <Layout
