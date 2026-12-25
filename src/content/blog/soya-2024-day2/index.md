@@ -2,6 +2,7 @@
 title: "年越し宗谷岬 2024 2日目"
 description: "旭川から稚内まで特急に課金して、防波堤の下で野宿した話です。"
 pubDate: 2026-12-25
+tripDate: 2024-12-30
 cover: "./wakkanai-station.jpg"
 category: travel
 tags: ["年越し宗谷岬", "北海道", "自転車"]

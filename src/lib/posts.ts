@@ -6,10 +6,13 @@ export type Post = CollectionEntry<'blog'>;
 /** 1ページに並べる記事数 */
 export const PAGE_SIZE = 12;
 
-/** 公開する記事を新しい順に返す。下書きは開発サーバーでだけ見える */
+/** 記事がいつの話か。旅行記は行った日、ほかは公開日 */
+export const dateOf = ({ data }: Post): Date => data.tripDate ?? data.pubDate;
+
+/** 公開する記事を、いつの話かの新しい順に返す。下書きは開発サーバーでだけ見える */
 export async function getPosts(): Promise<Post[]> {
   const posts = await getCollection('blog', ({ data }) => import.meta.env.DEV || !data.draft);
-  return posts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+  return posts.sort((a, b) => dateOf(b).valueOf() - dateOf(a).valueOf());
 }
 
 /** 記事の指定 → カテゴリの標準 → default の順に決める */

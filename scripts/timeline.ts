@@ -1,6 +1,6 @@
-// Google マップのタイムラインの書き出し（タイムライン.json）から、旅行記に載せる行程を切り出す。
+// Google マップのタイムラインの書き出し（タイムライン.json）から、旅行記に載せる行程を GeoJSON で切り出す。
 //
-//   bun scripts/timeline.ts <タイムライン.json> <開始> <終了> > src/content/blog/<記事>/timeline.json
+//   bun scripts/timeline.ts <タイムライン.json> <開始> <終了> > src/content/blog/<記事>/timeline.geojson
 //   例: bun scripts/timeline.ts ~/タイムライン.json 2024-12-29T13:00 2024-12-29T23:59
 //
 // 元のファイルには自宅も入っているので、リポジトリには置かない。出るのは指定した期間の移動だけで、
@@ -43,7 +43,7 @@ const track: { time: string; at: Point }[] = semanticSegments
   .flatMap((segment: any) => segment.timelinePath ?? [])
   .map((p: any) => ({ time: p.time, at: point(p.point) }));
 
-const legs = semanticSegments
+const features = semanticSegments
   .filter((s: any) => s.activity && s.startTime >= from && s.endTime <= to && s.activity.distanceMeters >= MIN_DISTANCE)
   .map((s: any) => {
     const { activity } = s;
@@ -81,11 +81,19 @@ const legs = semanticSegments
     }
     return [...all, leg];
   }, [])
-  .map((leg: any) => ({
-    ...leg,
-    path: leg.path.map(round).filter((p: Point, i: number, all: Point[]) => i === 0 || String(p) !== String(all[i - 1])),
+  .map(({ path, ...properties }: any) => ({
+    type: 'Feature',
+    properties,
+    geometry: {
+      type: 'LineString',
+      // GeoJSON は 経度, 緯度 の順
+      coordinates: path
+        .map(round)
+        .filter((p: Point, i: number, all: Point[]) => i === 0 || String(p) !== String(all[i - 1]))
+        .map(([lat, lng]: Point) => [lng, lat]),
+    },
   }));
 
 console.log(
-  JSON.stringify({ legs }, null, 2).replace(/\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]/g, '[$1, $2]').replace(/\],\s+\[/g, '], ['),
+  JSON.stringify({ type: 'FeatureCollection', features }, null, 2).replace(/\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]/g, '[$1, $2]').replace(/\],\s+\[/g, '], ['),
 );

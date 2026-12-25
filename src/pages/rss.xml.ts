@@ -4,7 +4,8 @@ import { config } from '../settings/site-settings';
 import { getPosts } from '../lib/posts';
 
 export async function GET(context: APIContext) {
-  const posts = await getPosts();
+  // 購読者には新しく公開した順に届ける
+  const posts = (await getPosts()).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
   return rss({
     title: 'Akitoshi Lab. Blog',
     description: config.siteDescription,

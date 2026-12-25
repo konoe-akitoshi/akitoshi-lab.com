@@ -1,0 +1,85 @@
+---
+import type { TimelineData } from './data';
+import { buildDays } from './itinerary';
+import { modes } from './modes';
+import TimelinePhotos from './TimelinePhotos.astro';
+
+// 時刻の並び。線の描き方は地図と同じで、自分の力で進んだ区間だけを太く色付きにする。色は親の --trip を使う
+interface Props {
+  timeline: TimelineData;
+}
+
+const days = buildDays(Astro.props.timeline);
+---
+
+<ol class="m-0 p-0 list-none text-sm">
+  {days.map((day) => (
+    <li class="mt-5 first:mt-0">
+      <p class="m-0 mb-1 font-medium"><time datetime={day.date}>{day.label}</time></p>
+      <ol class="m-0 p-0 list-none">
+        {day.rows.map((row) => (
+          <li class="row">
+            {row.kind === 'stop' ? (
+              <>
+                <time class="time">{row.time}</time>
+                <span class="dot" />
+                <div>
+                  <span class:list={[row.isGoal && 'font-medium text-[var(--trip)]']}>{row.name}</span>
+                  {row.departs && <span class="ml-3 text-gray-600">{row.departs} 発</span>}
+                  <TimelinePhotos photos={row.photos} />
+                </div>
+              </>
+            ) : (
+              <>
+                <span class:list={['bar', modes[row.mode].line]} />
+                <div class="text-gray-600 tabular-nums">
+                  {modes[row.mode].label} {row.km}km<span class="ml-3">{row.duration}</span>
+                  <TimelinePhotos photos={row.photos} />
+                </div>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .row {
+    display: grid;
+    grid-template-columns: 2.75rem 0.5rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+    line-height: 1.5rem;
+  }
+
+  .time {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dot {
+    justify-self: center;
+    width: 5px;
+    height: 5px;
+    /* 1行目の中央 */
+    margin-top: calc((1.5rem - 5px) / 2);
+    border-radius: 50%;
+    background: #6a7282;
+  }
+
+  .bar {
+    grid-column: 2;
+    justify-self: center;
+    border-left: 1.5px solid #6a7282;
+  }
+
+  .bar.self {
+    border-left: 3.5px solid var(--trip);
+    border-radius: 2px;
+  }
+
+  .bar.plane {
+    border-left: 1px dashed #6a7282;
+  }
+</style>

@@ -1,0 +1,34 @@
+---
+import { Image } from 'astro:assets';
+import type { Photo } from './data';
+
+// 行程に付ける小さい写真。押すと本文の同じ写真へ飛ぶ
+interface Props {
+  photos: Photo[];
+}
+
+const { photos } = Astro.props;
+---
+
+{photos.length > 0 && (
+  <ul class="m-0 mt-1 mb-3 p-0 list-none flex flex-wrap gap-2">
+    {photos.map(({ id, image, alt }) => (
+      <li>
+        <a href={`#${id}`} data-timeline-photo class="block rounded overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+          <Image src={image} alt={alt} width={96} height={96} sizes="48px" format="avif" quality={60} class="block w-12 h-12 object-cover" />
+        </a>
+      </li>
+    ))}
+  </ul>
+)}
+
+<script>
+  // Markdown の写真には id を付けられないので、説明が同じ写真を探して、飛び先の id を付ける
+  const photos = [...document.querySelectorAll<HTMLImageElement>('.article-body img')];
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-timeline-photo]')) {
+    const target = photos.find(({ alt }) => alt === link.querySelector('img')?.alt);
+    if (target) target.id = link.hash.slice(1);
+  }
+  // 写真の URL を直接開いたときは、id を付ける前に移動が終わっているので、改めて動かす
+  if (location.hash.startsWith('#photo-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+</script>

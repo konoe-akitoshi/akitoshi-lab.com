@@ -1,0 +1,10 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "properties": {"from": "羽田空港", "to": "旭川空港", "start": "2024-12-29T13:53", "end": "2024-12-29T15:45", "mode": "plane", "km": 960}, "geometry": {"type": "LineString", "coordinates": [[139.78, 35.55], [142.45, 43.67]]}},
+    {"type": "Feature", "properties": {"from": "旭川空港", "to": "旭川駅", "start": "2024-12-29T16:39", "end": "2024-12-29T18:30", "mode": "bike", "km": 18}, "geometry": {"type": "LineString", "coordinates": [[142.45, 43.67], [142.46, 43.67], [142.46, 43.68], [142.45, 43.68], [142.44, 43.69], [142.45, 43.69], [142.45, 43.7], [142.44, 43.7], [142.43, 43.71], [142.42, 43.72], [142.41, 43.72], [142.42, 43.73], [142.41, 43.73], [142.41, 43.74], [142.39, 43.75], [142.38, 43.75], [142.37, 43.75], [142.37, 43.76], [142.36, 43.76], [142.36, 43.77]]}},
+    {"type": "Feature", "properties": {"photo": "haneda.jpg", "time": "2024-12-29T13:48"}, "geometry": {"type": "Point", "coordinates": [139.78, 35.55]}},
+    {"type": "Feature", "properties": {"photo": "touring-bike.jpg", "time": "2024-12-29T16:33"}, "geometry": {"type": "Point", "coordinates": [142.45, 43.67]}},
+    {"type": "Feature", "properties": {"photo": "airport-evening.jpg", "time": "2024-12-29T16:40"}, "geometry": {"type": "Point", "coordinates": [142.46, 43.67]}}
+  ]
+}

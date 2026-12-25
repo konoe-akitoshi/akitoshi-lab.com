@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import FormattedDate from './FormattedDate.astro';
 import PostTopics from './PostTopics.astro';
-import { templateOf, type Post } from '../../lib/posts';
+import { dateOf, templateOf, type Post } from '../../lib/posts';
 
 interface Props {
   post: Post;
@@ -11,7 +11,7 @@ interface Props {
 }
 
 const { post, priority = false } = Astro.props;
-const { title, description, category, tags, pubDate, cover, draft } = post.data;
+const { title, description, category, tags, tripEndDate, cover, draft } = post.data;
 // 記事ページに表紙を出すテンプレートだけ、一覧でも写真を出す
 const photo = templateOf(post) === 'travel' ? cover : undefined;
 // 写真がないときは、同じ枠に説明文の最初の一文を置く
@@ -41,7 +41,7 @@ const lead = description.split('。')[0];
   </div>
   <div class="min-w-0 sm:flex-1">
     <div class="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
-      <FormattedDate date={pubDate} />
+      <FormattedDate date={dateOf(post)} end={tripEndDate} />
       {draft && <span>下書き</span>}
     </div>
     <h2 class="m-0 mt-1.5 sm:mt-1 text-lg font-medium leading-snug">

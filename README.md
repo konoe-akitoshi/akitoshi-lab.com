@@ -37,7 +37,9 @@
 title: "題名"
 description: "一覧・検索結果・RSS に出る説明。最初の一文が一覧に出る"
 pubDate: 2026-12-24
-updatedDate: 2026-12-25        # 任意
+updatedDate: 2026-12-25        # 任意。中身を大きく直したときだけ書く（誤字直しでは書かない）
+tripDate: 2024-12-29           # 任意。旅行記の行った日。一覧の日付と並び順が、公開日でなくこれになる
+tripEndDate: 2024-12-31        # 任意。何日かの旅を1本に書いたときの最後の日
 category: tech                 # 任意。種類は src/data/blog.ts
 template: default              # 任意。カテゴリの標準の見せ方を、この記事だけ変える
 tags: ["Network", "Astro"]     # 任意。/blog/tags/<タグ>/ ができる
@@ -56,7 +58,7 @@ draft: true                    # 任意。本番に出さない
 - 下書きのページは本番に出ないが、使った画像の元ファイルは出力に入る（Astro の仕様）。見せたくない写真は、公開するまで置かない。位置情報（EXIF）も消しておく。
 - 記法は Astro 標準の Markdown（表・脚注・タスクリスト・コードの色付け）。独自のプラグインは入れていない。折りたたみは `<details>` を直接書く。
 - **共有画像（OGP）**は、ビルド時に記事ごとに作る（`/blog/<名前>/og.jpg`、実体は `src/lib/og-image.ts`）。入れるのは題名とサイト名だけで、左右の中央に揃える（左右を切り抜いて出す SNS があり、X は下の端に題名を重ねるため）。上下の位置は、題名の行数によらず固定する。`cover` がなければ白い紙面だけ、`travel` は全面の写真にする。`default` に `cover` を付けると、文字を重ねずそのまま使う。フォントは画像の中だけで使い、ページには読み込まない。
-- **旅行記の行程**は、記事のフォルダに `timeline.json` を置くと、本文の前に地図と時刻の並びで出る（`src/components/blog/Timeline.astro`、`travel` テンプレートだけ）。Google マップのタイムラインの書き出しから `bun scripts/timeline.ts <タイムライン.json> <開始> <終了>` でその日の分を作り、地名の「？」を書き換える。**書き出したファイルそのものは自宅も入っているのでリポジトリに置かない。** 自宅や宿から始まる区間も、公開前に消す。地図はビルド時に描く SVG で、JavaScript は使わない。
+- **旅行記の行程**は、記事のフォルダに `timeline.geojson`（標準の GeoJSON。1区間が1本の線）を置くと、本文の前に地図と時刻の並びで出る（`travel` テンプレートだけ。読み込みも検査も `src/components/blog/timeline/` の中で閉じていて、なければ何も出ない）。Google マップのタイムラインの書き出しから `bun scripts/timeline.ts <タイムライン.json> <開始> <終了>` でその日の分を作り、地名の「？」を書き換える。**書き出したファイルそのものは自宅も入っているのでリポジトリに置かない。** 自宅や宿から始まる区間も、公開前に消す。地図はビルド時に描く SVG。写真も `{"type": "Feature", "properties": {"photo": "ramen.jpg", "time": "2024-12-30T11:51"}, "geometry": {"type": "Point", "coordinates": [経度, 緯度]}}` の形で足すと、行程に小さく並び、押すと本文の同じ写真へ飛ぶ（説明は本文のものを使う）。位置は小数第2位（約1km）に丸める。部品は、読み込み `data.ts`、計算 `map.ts` / `itinerary.ts`、見た目 `TimelineMap` / `TimelineItinerary` / `TimelinePhotos.astro` に分けてあり、見た目を直すときは `.astro` だけを触る。
 - 本文の見た目は `src/styles/article.css`。RSS は `/rss.xml`。
 
 ## デプロイ

@@ -1,0 +1,74 @@
+---
+import type { TimelineData } from './data';
+import { drawMap } from './map';
+
+// 地図。ビルド時に描く SVG なので、JavaScript は使わない。色は親の --trip を使う
+interface Props {
+  timeline: TimelineData;
+  class?: string;
+}
+
+const { timeline, class: className } = Astro.props;
+const width = 280;
+const height = 340;
+const { land, routes, spots, goal } = drawMap(timeline, width, height);
+---
+
+<svg viewBox={`0 0 ${width} ${height}`} class:list={['block h-auto', className]} role="img" aria-label={`${goal.name}までの道筋の地図`}>
+  <path class="land" d={land} />
+  {routes.map(({ line, d }) => <path class:list={['route', line]} d={d} />)}
+  {spots.map(({ x, y }) => <circle cx={x} cy={y} r="2.5" class="spot" />)}
+  <circle cx={goal.x} cy={goal.y} r="4" class="goal" />
+  <text x={goal.x + (goal.nameOnLeft ? 6 : 10)} y={goal.y - 12} text-anchor={goal.nameOnLeft ? 'end' : 'start'} class="goal-name">{goal.name}</text>
+</svg>
+
+<style>
+  .land {
+    fill: #e3e8ed;
+  }
+
+  .route {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .route.self {
+    stroke: var(--trip);
+    stroke-width: 3.5;
+  }
+
+  .route.ride {
+    stroke: #6a7282;
+    stroke-width: 1.5;
+  }
+
+  .route.plane {
+    stroke: #6a7282;
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+  }
+
+  /* 写真を撮った所 */
+  .spot {
+    fill: #fff;
+    stroke: #4a5565;
+    stroke-width: 1.5;
+  }
+
+  .goal {
+    fill: #fff;
+    stroke: var(--trip);
+    stroke-width: 2.5;
+  }
+
+  .goal-name {
+    fill: #101828;
+    font-size: 13px;
+    font-weight: 500;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linejoin: round;
+  }
+</style>

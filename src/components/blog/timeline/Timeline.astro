@@ -1,0 +1,25 @@
+---
+import type { Post } from '../../../lib/posts';
+import { categories } from '../../../data/blog';
+import { getTimeline } from './data';
+import TimelineItinerary from './TimelineItinerary.astro';
+import TimelineMap from './TimelineMap.astro';
+
+// 旅の行程。記事のフォルダに timeline.geojson があれば地図と時刻の並びを出し、なければ何も出さない。
+// ここは読み込みと配置だけ。地図は TimelineMap、時刻の並びは TimelineItinerary が受け持つ
+interface Props {
+  post: Post;
+}
+
+const timeline = await getTimeline(Astro.props.post);
+---
+
+{timeline && (
+  <section class="mb-12 py-6 border-y border-gray-300 sm:flex sm:gap-x-10" aria-label="行程" style={{ '--trip': categories.travel.color }}>
+    <TimelineMap timeline={timeline} class="w-full max-w-70 mx-auto mb-6 sm:m-0 sm:shrink-0 sm:self-start" />
+    <div class="min-w-0 flex-1">
+      <TimelineItinerary timeline={timeline} />
+      <p class="m-0 mt-5 text-xs leading-relaxed text-gray-600">Google マップのタイムラインの記録から。地図の線は、大まかな位置です。</p>
+    </div>
+  </section>
+)}

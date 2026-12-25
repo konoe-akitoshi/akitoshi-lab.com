@@ -1,12 +1,11 @@
 ---
 import type { MarkdownHeading } from 'astro';
-import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import DefaultPost from './DefaultPost.astro';
-import Timeline from '../Timeline.astro';
+import Timeline from '../timeline/Timeline.astro';
 import type { Post } from '../../../lib/posts';
 
-// DefaultPost との違いは、題名の上に表紙を、本文の前に行程（timeline.json があるとき）を出すことだけ。
+// DefaultPost との違いは、題名の上に表紙を、本文の前に行程を出すことだけ。
 // 表紙は、本文より目立たないよう、本文の幅のまま高さを抑える
 interface Props {
   post: Post;
@@ -15,8 +14,6 @@ interface Props {
 
 const { post, headings } = Astro.props;
 const { cover } = post.data;
-// getEntry は、行程のない旅行記のたびに警告を出す
-const timeline = (await getCollection('timelines')).find(({ id }) => id === post.id);
 ---
 
 <DefaultPost post={post} headings={headings}>
@@ -34,6 +31,6 @@ const timeline = (await getCollection('timelines')).find(({ id }) => id === post
       class="mb-8 w-full h-56 sm:h-72 object-cover rounded-lg"
     />
   )}
-  {timeline && <Timeline slot="lead" legs={timeline.data.legs} />}
+  <Timeline slot="lead" post={post} />
   <slot />
 </DefaultPost>

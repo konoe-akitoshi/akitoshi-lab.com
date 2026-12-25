@@ -1,16 +1,16 @@
 ---
 interface Props {
   date: Date;
+  /** 期間のときの最後の日 */
+  end?: Date;
 }
 
-const { date } = Astro.props;
+const { date, end } = Astro.props;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
 // frontmatter の日付は UTC の0時として読まれるため、表示も UTC に揃える
-const label = date.toLocaleDateString('ja-JP', {
-  timeZone: 'UTC',
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-});
+const label = (d: Date, year = true) =>
+  d.toLocaleDateString('ja-JP', { timeZone: 'UTC', year: year ? 'numeric' : undefined, month: 'long', day: 'numeric' });
+const sameYear = end?.getUTCFullYear() === date.getUTCFullYear();
 ---
 
-<time datetime={date.toISOString().slice(0, 10)}>{label}</time>
+<span><time datetime={iso(date)}>{label(date)}</time>{end && <>〜<time datetime={iso(end)}>{label(end, !sameYear)}</time></>}</span>
