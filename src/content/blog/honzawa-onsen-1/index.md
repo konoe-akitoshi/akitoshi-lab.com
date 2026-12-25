@@ -3,6 +3,7 @@ title: "長野の温泉に行った話1～冬山登山は思いつき～"
 description: "日本一高い場所にある温泉、八ヶ岳の本沢温泉に行って来た話です。"
 pubDate: 2024-12-20
 category: travel
+tags: ["温泉", "登山"]
 cover: "./honzawa-onsen.jpg"
 ---
 
