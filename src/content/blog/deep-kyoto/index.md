@@ -2,8 +2,7 @@
 title: "Deepな京都の観光スポットー関西Ruby会議を添えて"
 description: "高校まで京都に住んでいた”左京区民”の自分が、Deepな京都スポットを紹介します。"
 pubDate: 2025-06-29
-category: travel
-tags: ["京都"]
+tags: ["雑記", "京都"]
 cover: "./hishaku.jpg"
 ---
 
