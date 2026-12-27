@@ -5,7 +5,7 @@ pubDate: 2026-12-25
 tripDate: 2024-12-30
 cover: "./wakkanai-station.jpg"
 category: travel
-tags: ["年越し宗谷岬", "北海道", "自転車"]
+tags: ["年越し宗谷岬", "年越し宗谷岬 2024", "北海道", "自転車"]
 ---
 
 ## 朝

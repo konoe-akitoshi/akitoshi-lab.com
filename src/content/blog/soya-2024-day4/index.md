@@ -5,7 +5,7 @@ pubDate: 2026-12-28
 tripDate: 2025-01-01
 cover: "./morning-sea.jpg"
 category: travel
-tags: ["年越し宗谷岬", "北海道", "自転車"]
+tags: ["年越し宗谷岬", "年越し宗谷岬 2024", "北海道", "自転車"]
 ---
 
 ## 新年初コミット
@@ -22,12 +22,12 @@ tags: ["年越し宗谷岬", "北海道", "自転車"]
 
 git push！
 
-[「新年初コミット@日本のテッペン宗谷岬」](https://github.com/konoe-akitoshi/blog.akitoshi-lab.com/commit/09151367df52013b195dfc810ff6d34fc6b2465e)
+https://github.com/konoe-akitoshi/blog.akitoshi-lab.com/commit/09151367df52013b195dfc810ff6d34fc6b2465e
 
 中身はREADMEにURLを足しただけである。
 でも多分、日本最北端の新年初コミットだと思う。満足した。
 
-> [「日本最北端新年初コミット（おそらく）」](https://x.com/konoe_akitoshi/status/1874170405860368600)（4:06）
+https://x.com/konoe_akitoshi/status/1874170405860368600
 
 一応「おそらく」を付けている。そこは謙虚。
 
@@ -39,7 +39,7 @@ git push！
 外で寝ていたおださんが「一緒に並ぼうか」と言ってくれて、一緒に並び始めた。
 テントの人たちはまだ来ていない。外で寝ていた人の方が早起きである。
 
-> [「-5，6℃くらいならテントなくても全然余裕でした」](https://x.com/kofirabon_popa/status/1874174747225055433)（こふぃさん、4:24）
+https://x.com/kofirabon_popa/status/1874174747225055433
 
 そんなわけあるか。
 
@@ -76,7 +76,12 @@ git push！
 そして無事、干支のキーホルダーをゲット。
 
 > 先着1000名で、干支を全部揃えるには12年通わないといけない。そのため「呪いのアイテム」と呼ばれているらしい。（ほこからさんのブログより）
-> 本人は[「冬コミか」](https://x.com/fawtMT/status/1874211356649599022)とツッコんでいた。自分はその朝、別のコミットをしていた。
+
+本人はこうツッコんでいた。
+
+https://x.com/fawtMT/status/1874211356649599022
+
+自分はその朝、別のコミットをしていた。
 
 稚内のゆるキャラ、出汁之介もいた。
 
@@ -184,7 +189,7 @@ NHKの方とも少し喋った。
 それが[今日屋企画](https://www.youtube.com/@kyoya-planning)さん。
 この時の会話も動画になっていて、オレンジの上着で「やばいっす」と言っているのが自分である。
 
-[DAHON K3で行く♪年越し宗谷岬2024-2025【後編】（YouTube）](https://youtu.be/ovw7E-mlkYk?t=2257)
+https://youtu.be/ovw7E-mlkYk?t=2257
 
 動画を見ると、自分が走り去ったあとに「11時台の飛行機なんてあったっけな？」と首をかしげている。
 鋭い。（後述）
@@ -283,7 +288,7 @@ NHKの方とも少し喋った。
 
 ![新千歳空港の窓から見た飛行機](./chitose-window.jpg)
 
-> [「北海道を離れます!! 名残惜しい。。」](https://x.com/konoe_akitoshi/status/1874353269180690874)（16:13）
+https://x.com/konoe_akitoshi/status/1874353269180690874
 
 乗り継ぎの便では、多分爆睡していた。映画を見ていたかもしれない。それぐらい記憶がない。
 
@@ -358,6 +363,8 @@ NHKの方とも少し喋った。
 
 まあ、会う運命にあるなら、またどこかで会えるだろう。（言い方が大げさ）
 
-> 一緒に年を越した人たちの記録もあります。
-> ほこからさん: [宗谷岬で迎える2025年（保存版）](https://web.archive.org/web/20260114111124/https://fawtblog.com/soya17/)
-> けっけさん: [宗谷の夜明け](https://note.com/trekker_hiker/n/n1fe5efd0b64b)
+一緒に年を越した、ほこからさんとけっけさんの記録もあります。（ほこからさんのは保存版）
+
+https://web.archive.org/web/20260114111124/https://fawtblog.com/soya17/
+
+https://note.com/trekker_hiker/n/n1fe5efd0b64b

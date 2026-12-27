@@ -63,8 +63,9 @@ async function youtube(url: string, id: string): Promise<Embed> {
 async function post(url: string): Promise<Embed> {
   const info = (await (await get(`https://publish.x.com/oembed?omit_script=1&lang=ja&url=${encodeURIComponent(url)}`)).json()) as { html: string; author_name: string; author_url: string };
   const [, body = ''] = info.html.match(/<p[^>]*>(.*?)<\/p>/s) ?? [];
-  const [, y = '', m = '', d = ''] = info.html.match(/>(\d+)年(\d+)月(\d+)日<\/a><\/blockquote>/) ?? [];
-  const date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  // 埋め込みの日付は世界時なので、日本の早朝の投稿が前日になる。投稿の ID に入っている時刻から、日本の日付を出す
+  const id = BigInt(url.match(/\/status\/(\d+)/)![1]!);
+  const date = new Date(Number((id >> 22n) + 1288834974657n)).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
   const text = decode(body.replace(/<a[^>]*>pic\.twitter\.com[^<]*<\/a>/g, '').replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')).trim();
   return { type: 'post', author: info.author_name, handle: `@${info.author_url.split('/').pop()}`, date, text, icon: await saveIcon('', url) };
 }

@@ -18,6 +18,13 @@
     "checked": "2026-12-28",
     "icon": "icon-biwakososui-museum.city.kyoto.lg.jp.webp"
   },
+  "https://github.com/konoe-akitoshi/blog.akitoshi-lab.com/commit/09151367df52013b195dfc810ff6d34fc6b2465e": {
+    "type": "link",
+    "title": "update: READMEにプロジェクトのURLを追加 新年初コミット@日本のテッペン宗谷岬 · konoe-akitoshi/blog.akitoshi-lab.com@0915136",
+    "checked": "2026-12-28",
+    "icon": "icon-github.com.webp",
+    "image": "83133bc716a1.webp"
+  },
   "https://github.com/konoe-akitoshi/cms": {
     "type": "link",
     "title": "GitHub - konoe-akitoshi/cms",
@@ -52,6 +59,20 @@
     "icon": "icon-kyotopi.jp.webp",
     "image": "a039e27888dc.webp"
   },
+  "https://note.com/trekker_hiker/n/n1fe5efd0b64b": {
+    "type": "link",
+    "title": "真冬の北海道歩き旅その20 【宗谷の夜明け】｜歩くの大好きよしきです。",
+    "checked": "2026-12-28",
+    "icon": "icon-note.com.webp",
+    "image": "d78b5de9e021.webp"
+  },
+  "https://note.com/trekker_hiker/n/nb7d765bfc287": {
+    "type": "link",
+    "title": "真冬の北海道歩き旅その19 【年越し宗谷とタフな仲間たち】｜歩くの大好きよしきです。",
+    "checked": "2026-12-28",
+    "icon": "icon-note.com.webp",
+    "image": "65e619692673.webp"
+  },
   "https://titech-ssr.blog.jp/archives/1063307440.html": {
     "type": "link",
     "title": "セイの6時間，始まる : 東京工業大学 ロボット技術研究会",
@@ -64,6 +85,20 @@
     "title": "読書に最適！京都岡崎 蔦屋書店のスターバックスに行ってみた - 上田珈琲研究所",
     "checked": "2026-12-28",
     "icon": "icon-ueda-coffee.com.webp"
+  },
+  "https://web.archive.org/web/20260114111124/https://fawtblog.com/soya17/": {
+    "type": "link",
+    "title": "【自転車年越し宗谷岬⑰】宗谷岬で迎える2025年 | ひのもと行脚",
+    "checked": "2026-12-28",
+    "icon": "icon-web.archive.org.webp",
+    "image": "7dbbc2f5b67d.webp"
+  },
+  "https://web.archive.org/web/20260213102613/https://fawtblog.com/soya16/": {
+    "type": "link",
+    "title": "【自転車年越し宗谷岬⑯】大晦日！いざ年越し宗谷岬！ | ひのもと行脚",
+    "checked": "2026-12-28",
+    "icon": "icon-web.archive.org.webp",
+    "image": "f1a82162905a.webp"
   },
   "https://www.8284.co.jp/shop/8284nosato.html": {
     "type": "link",
@@ -90,6 +125,13 @@
     "checked": "2026-12-28",
     "icon": "icon-www.heian-yatsuhashi.com.webp",
     "image": "f8038d8f5dcb.webp"
+  },
+  "https://www.hokkaido-np.co.jp/article/1107052/": {
+    "type": "link",
+    "title": "最北の地・宗谷岬で1860人年越し バイク、自転車、徒歩で全国から いったいどんな人たち？＜デジタル発＞：北海道新聞デジタル",
+    "checked": "2026-12-28",
+    "icon": "icon-www.hokkaido-np.co.jp.webp",
+    "image": "14fd722026ef.webp"
   },
   "https://www.kiyomizudera.or.jp": {
     "type": "link",
@@ -188,12 +230,108 @@
     "checked": "2026-12-28",
     "icon": "icon-www2.city.kyoto.lg.jp.webp"
   },
+  "https://x.com/Yx_Tomato_xY/status/1873895031028990210": {
+    "type": "post",
+    "author": "トマティングトマト",
+    "handle": "@Yx_Tomato_xY",
+    "date": "2024-12-31",
+    "text": "暇すぎてみんなの設営見守ってる人🧐",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/Yx_Tomato_xY/status/1874067808256221281": {
+    "type": "post",
+    "author": "トマティングトマト",
+    "handle": "@Yx_Tomato_xY",
+    "date": "2024-12-31",
+    "text": "年越し宗谷岬に来る自転車組は皆脳筋‼️\nパワー‼️#年越し宗谷岬#自転車乗り#自転車#北海道#厳冬期",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/fawtMT/status/1874211356649599022": {
+    "type": "post",
+    "author": "ほこから@山",
+    "handle": "@fawtMT",
+    "date": "2025-01-01",
+    "text": "元旦の宗谷岬で先着1000名に配布される干支キーホルダーのために早朝から並んでいました。6:30配布開始ですがこの時間帯に宗谷にいる人はゆうに1000人を超えるので4時台から並ばないともらえない可能性があると昨日知り4:30から並んでいました。冬コミか",
+    "icon": "icon-x.com.webp"
+  },
   "https://x.com/honzawa2150/status/1862271550571126888": {
     "type": "post",
     "author": "本沢温泉｜日本最高所野天風呂",
     "handle": "@honzawa2150",
-    "date": "2024-11-28",
+    "date": "2024-11-29",
     "text": "気温マイナス5度。曇り。\n本沢温泉はすっかり冬になりました。冬もたくさんの方が野天風呂に\n来てくれます！",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/kofirabon_popa/status/1874142205633585291": {
+    "type": "post",
+    "author": "こふぃ珈琲@旅人・ぷち冒険家【8/21帰国🇯🇵】",
+    "handle": "@kofirabon_popa",
+    "date": "2025-01-01",
+    "text": "な…何を言ってるのかわからねーと思うが、ここを今日のキャンプ地とする",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/kofirabon_popa/status/1874174747225055433": {
+    "type": "post",
+    "author": "こふぃ珈琲@旅人・ぷち冒険家【8/21帰国🇯🇵】",
+    "handle": "@kofirabon_popa",
+    "date": "2025-01-01",
+    "text": "おはようございます\n\n-5，6℃くらいならテントなくても全然余裕でした\nこれから記念キーホルダー貰いに並びます💪",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/konoe_akitoshi/status/1873813955602493904": {
+    "type": "post",
+    "author": "Akitoshi",
+    "handle": "@konoe_akitoshi",
+    "date": "2024-12-31",
+    "text": "おはようございます",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/konoe_akitoshi/status/1873825129152864494": {
+    "type": "post",
+    "author": "Akitoshi",
+    "handle": "@konoe_akitoshi",
+    "date": "2024-12-31",
+    "text": "正直エグ寒い",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/konoe_akitoshi/status/1873877154909581647": {
+    "type": "post",
+    "author": "Akitoshi",
+    "handle": "@konoe_akitoshi",
+    "date": "2024-12-31",
+    "text": "おい",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/konoe_akitoshi/status/1873917193953616087": {
+    "type": "post",
+    "author": "Akitoshi",
+    "handle": "@konoe_akitoshi",
+    "date": "2024-12-31",
+    "text": "皆様如何お過ごしでしょうか。\n私は宗谷岬にいます。\n良いお年をお過ごしください。",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/konoe_akitoshi/status/1873960909070303459": {
+    "type": "post",
+    "author": "Akitoshi",
+    "handle": "@konoe_akitoshi",
+    "date": "2024-12-31",
+    "text": "おにぎり凍ってるーー\n温かいのが食べたいよぉ",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/konoe_akitoshi/status/1874170405860368600": {
+    "type": "post",
+    "author": "Akitoshi",
+    "handle": "@konoe_akitoshi",
+    "date": "2025-01-01",
+    "text": "日本最北端新年初コミット（おそらく）https://t.co/qAGiAX0AlA",
+    "icon": "icon-x.com.webp"
+  },
+  "https://x.com/konoe_akitoshi/status/1874353269180690874": {
+    "type": "post",
+    "author": "Akitoshi",
+    "handle": "@konoe_akitoshi",
+    "date": "2025-01-01",
+    "text": "北海道を離れます!!\n名残惜しい。。",
     "icon": "icon-x.com.webp"
   },
   "https://yamap.com/activities/5395068": {
@@ -209,6 +347,14 @@
     "title": "Gregorian \"Viva La Vida\" (Official Music Video)",
     "author": "earMUSIC",
     "image": "33a094efd879.webp"
+  },
+  "https://youtu.be/ovw7E-mlkYk?t=2257": {
+    "type": "youtube",
+    "id": "ovw7E-mlkYk",
+    "start": 2257,
+    "title": "DAHON K3で行く♪年越し宗谷岬2024-2025【後編】14インチ折り畳み自転車で真冬の北海道を走った話",
+    "author": "今日屋企画",
+    "image": "322f9bc7911a.webp"
   },
   "https://zenn.dev/catnose99/articles/f8a90a1616dfb3": {
     "type": "link",

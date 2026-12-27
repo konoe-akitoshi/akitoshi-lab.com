@@ -4,7 +4,7 @@ description: "「年越し宗谷岬」に行くと決めてから、旭川に着
 pubDate: 2025-01-02
 tripDate: 2024-12-29
 category: travel
-tags: ["年越し宗谷岬", "北海道", "自転車"]
+tags: ["年越し宗谷岬", "年越し宗谷岬 2024", "北海道", "自転車"]
 cover: "./airport-evening.jpg"
 ---
 
