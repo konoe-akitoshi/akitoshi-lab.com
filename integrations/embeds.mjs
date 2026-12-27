@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * @typedef {{ type: 'link', title: string, checked: string, icon?: string, image?: string }
- *   | { type: 'post', author: string, handle: string, date: string, text: string, icon?: string }
+ *   | { type: 'post', id: string, author: string, handle: string, date: string, text: string, icon?: string }
  *   | { type: 'youtube', id: string, start?: number, title: string, author: string, image?: string }} Embed
  */
 
@@ -66,14 +66,14 @@ const cards = {
 
   // 投稿も荷札。写真の代わりに本文を載せ、差出人と投稿した日を書く。
   // 画面に来る前に EmbedPlayer.astro が X の埋め込みに替えるので、これが見えるのは替えられなかったとき
-  post: (url, { author, handle, date, text, icon }, ctx) =>
+  post: (url, { id, author, handle, date, text, icon }, ctx) =>
     h('blockquote', { className: ['embed-link', 'embed-post'], cite: url },
       h('div', { className: ['embed-tag'] },
         h('div', { className: ['embed-text'] },
           h('p', {}, text),
           h('div', { className: ['embed-source'] },
             // リンクは ::after で札の全体に広げる
-            h('span', {}, image(icon, iconSize, ctx), h('a', { href: url, 'data-tweet': url.match(/status\/(\d+)/)[1] }, `${author} ${handle}`)),
+            h('span', {}, image(icon, iconSize, ctx), h('a', { href: url, 'data-tweet': id }, `${author} ${handle}`)),
             h('time', { datetime: date }, date.replaceAll('-', '.')),
           ),
         ),

@@ -6,7 +6,7 @@
  */
 import { glob, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import type { Embed } from '../integrations/embeds.mjs';
 
 const DATA = 'src/data/embeds.json';
@@ -27,30 +27,28 @@ async function get(url: string | URL) {
   return res;
 }
 
-/** カードで使う大きさに縮めて保存し、ファイル名を返す。画像がなくてもカードは出せるので、失敗は無視する */
-async function saveImage(url: string, sources: (string | URL)[], width: number): Promise<string | undefined> {
+/** 候補を順に試し、縮めて保存できた最初のもののファイル名を返す。画像がなくてもカードは出せるので、失敗は無視する */
+async function save(name: string, sources: (string | URL)[], shrink: (image: Sharp) => Sharp): Promise<string | undefined> {
   for (const source of sources) {
     try {
-      const name = `${createHash('sha256').update(url).digest('hex').slice(0, 12)}.webp`;
-      const data = await (await get(source)).arrayBuffer();
-      await sharp(data).resize(width, Math.round((width * 9) / 16), { fit: 'cover' }).webp({ quality: 80 }).toFile(`${IMAGES}/${name}`);
+      await shrink(sharp(await (await get(source)).arrayBuffer())).toFile(`${IMAGES}/${name}`);
       return name;
     } catch {}
   }
 }
 
+/** カードの写真 */
+const saveImage = (url: string, sources: (string | URL)[], width: number) =>
+  save(`${createHash('sha256').update(url).digest('hex').slice(0, 12)}.webp`, sources, (image) =>
+    image.resize(width, Math.round((width * 9) / 16), { fit: 'cover' }).webp({ quality: 80 }));
+
 /** ファビコン。ページに書かれたものを使い、sharp で読めない .ico なら PNG で返す Google のものにする（送るのはホスト名だけ） */
-async function saveIcon(html: string, page: string): Promise<string | undefined> {
+function saveIcon(html: string, page: string) {
   const { hostname } = new URL(page);
   const hrefs = [...html.matchAll(/<link[^>]*rel=["'][^"']*icon["'][^>]*>/gi)].flatMap(([tag]) => tag.match(/href=["']([^"']+)/i)?.[1] ?? []);
-  for (const source of [...hrefs.map((href) => new URL(decode(href), page)), `https://www.google.com/s2/favicons?sz=64&domain=${hostname}`]) {
-    try {
-      const name = `icon-${hostname}.webp`;
-      const data = await (await get(source)).arrayBuffer();
-      await sharp(data).resize(48, 48, { fit: 'contain', background: '#0000' }).webp({ lossless: true }).toFile(`${IMAGES}/${name}`);
-      return name;
-    } catch {}
-  }
+  const sources = [...hrefs.flatMap((href) => URL.parse(decode(href), page) ?? []), `https://www.google.com/s2/favicons?sz=64&domain=${hostname}`];
+  return save(`icon-${hostname}.webp`, sources, (image) =>
+    image.resize(48, 48, { fit: 'contain', background: '#0000' }).webp({ lossless: true }));
 }
 
 async function youtube(url: string, id: string): Promise<Embed> {
@@ -60,14 +58,13 @@ async function youtube(url: string, id: string): Promise<Embed> {
   return { type: 'youtube', id, start, title: info.title, author: info.author_name, image };
 }
 
-async function post(url: string): Promise<Embed> {
+async function post(url: string, id: string): Promise<Embed> {
   const info = (await (await get(`https://publish.x.com/oembed?omit_script=1&lang=ja&url=${encodeURIComponent(url)}`)).json()) as { html: string; author_name: string; author_url: string };
   const [, body = ''] = info.html.match(/<p[^>]*>(.*?)<\/p>/s) ?? [];
   // 埋め込みの日付は世界時なので、日本の早朝の投稿が前日になる。投稿の ID に入っている時刻から、日本の日付を出す
-  const id = BigInt(url.match(/\/status\/(\d+)/)![1]!);
-  const date = new Date(Number((id >> 22n) + 1288834974657n)).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+  const date = new Date(Number((BigInt(id) >> 22n) + 1288834974657n)).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
   const text = decode(body.replace(/<a[^>]*>pic\.twitter\.com[^<]*<\/a>/g, '').replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')).trim();
-  return { type: 'post', author: info.author_name, handle: `@${info.author_url.split('/').pop()}`, date, text, icon: await saveIcon('', url) };
+  return { type: 'post', id, author: info.author_name, handle: `@${info.author_url.split('/').pop()}`, date, text, icon: await saveIcon('', url) };
 }
 
 async function link(url: string): Promise<Embed> {
@@ -98,7 +95,8 @@ function load(url: string) {
   const host = hostname.replace(/^(www|m)\./, '');
   const video = host === 'youtu.be' ? pathname.slice(1) : host === 'youtube.com' ? (searchParams.get('v') ?? pathname.match(/^\/(?:shorts|live)\/([^/]+)/)?.[1]) : undefined;
   if (video) return youtube(url, video);
-  if (/^(x|twitter)\.com$/.test(host) && /\/status\/\d+/.test(pathname)) return post(url);
+  const tweet = /^(x|twitter)\.com$/.test(host) ? pathname.match(/\/status\/(\d+)/)?.[1] : undefined;
+  if (tweet) return post(url, tweet);
   return link(url);
 }
 
