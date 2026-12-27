@@ -43,14 +43,15 @@ tripEndDate: 2024-12-31        # 任意。何日かの旅を1本に書いたと�
 category: tech                 # 任意。種類は src/data/blog.ts
 template: default              # 任意。カテゴリの標準の見せ方を、この記事だけ変える
 tags: ["Network", "Astro"]     # 任意。/blog/tags/<タグ>/ ができる
-cover: "./cover.jpg"           # 任意。travel では写真として一覧・記事・共有画像に出る。default では共有画像にそのまま使う
+cover: "./cover.jpg"           # 任意。付けると一覧・記事・共有画像に出る
 draft: true                    # 任意。本番に出さない
 ```
 
 - **カテゴリ**は記事の分類（1記事に1つ）、**テンプレート**は見せ方。カテゴリごとの標準のテンプレートは `src/data/blog.ts` で決め、記事の `template` で上書きできる。
-  - `default`: 表紙を出さない。一覧では、写真の枠に `description` の最初の一文が入る
-  - `travel`: `default` に、題名の上の表紙と、一覧の写真を足したもの。`travel-sample` が見本
+  - `default`: 標準の見せ方
+  - `travel`: `default` に、本文の前の行程を足したもの。共有画像は写真に題名を重ねる。`travel-sample` が見本
   - 増やすときは `src/components/blog/templates/` に部品を足し、`src/data/blog.ts` と `src/pages/blog/[slug].astro` に登録する
+- **表紙（`cover`）**は、付けた記事だけに出る。一覧の写真と、記事の題名の上の写真になる。付けなければ、一覧では写真の枠に `description` の最初の一文が入り、記事には何も出ない。
 - 本文の見出しは `##` から始める（`#` は題名が使う）。`##` と `###` が目次になる。
 - 本文の改行は、書いたとおりに改行して表示する（`article.css` の `white-space: pre-line`）。行末の空白2つは要らない（付けると二重に改行される）。
 - 画像は記事と同じフォルダに置き、`![説明](./photo.jpg)` と書く。**幅は1600px以下に縮めてから置く。** Markdown の画像には `sizes` を指定できず、広い画面では元の大きさの版が読み込まれるため（`cover` はどの大きさでもよい）。

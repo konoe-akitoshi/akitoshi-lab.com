@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import FormattedDate from './FormattedDate.astro';
 import PostTopics from './PostTopics.astro';
-import { dateOf, templateOf, type Post } from '../../lib/posts';
+import { dateOf, type Post } from '../../lib/posts';
 
 interface Props {
   post: Post;
@@ -12,18 +12,16 @@ interface Props {
 
 const { post, priority = false } = Astro.props;
 const { title, description, category, tags, tripEndDate, cover, draft } = post.data;
-// 記事ページに表紙を出すテンプレートだけ、一覧でも写真を出す
-const photo = templateOf(post) === 'travel' ? cover : undefined;
-// 写真がないときは、同じ枠に説明文の最初の一文を置く
+// 表紙がないときは、同じ枠に説明文の最初の一文を置く
 const lead = description.split('。')[0];
 ---
 
 {/* 題名のリンクを ::after で全体に広げ、カテゴリとタグはその上（z-1）に置いて別々に押せるようにする */}
 <article class="relative sm:flex sm:gap-6">
   <div class="aspect-video rounded-md overflow-hidden bg-gray-200/60 mb-4 sm:mb-0 sm:w-64 sm:shrink-0 sm:self-start">
-    {photo ? (
+    {cover ? (
       <Image
-        src={photo}
+        src={cover}
         alt=""
         width={640}
         height={360}
