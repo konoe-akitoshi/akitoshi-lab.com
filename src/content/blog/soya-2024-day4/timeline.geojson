@@ -1,0 +1,29 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "properties": {"from": "宗谷岬", "to": "稚内空港", "start": "2025-01-01T08:22", "end": "2025-01-01T10:00", "mode": "bike", "km": 17}, "geometry": {"type": "LineString", "coordinates": [[141.94, 45.52], [141.88, 45.49], [141.88, 45.46], [141.86, 45.44], [141.78, 45.4], [141.8, 45.4]]}},
+    {"type": "Feature", "properties": {"from": "稚内空港", "to": "新千歳空港", "start": "2025-01-01T11:59", "end": "2025-01-01T13:12", "mode": "plane", "km": 301}, "geometry": {"type": "LineString", "coordinates": [[141.8, 45.4], [141.68, 42.79]]}},
+    {"type": "Feature", "properties": {"from": "新千歳空港", "to": "伊丹空港", "start": "2025-01-01T16:19", "end": "2025-01-01T18:34", "mode": "plane", "km": 1050}, "geometry": {"type": "LineString", "coordinates": [[141.68, 42.79], [135.44, 34.79]]}},
+    {"type": "Feature", "properties": {"from": "伊丹空港", "to": "京都駅", "start": "2025-01-01T18:49", "end": "2025-01-01T19:36", "mode": "bus", "km": 39}, "geometry": {"type": "LineString", "coordinates": [[135.44, 34.79], [135.76, 34.99]]}},
+    {"type": "Feature", "properties": {"photo": "laptop-in-tent.jpg", "time": "2025-01-01T04:07"}, "geometry": {"type": "Point", "coordinates": [141.93, 45.52]}},
+    {"type": "Feature", "properties": {"photo": "laptop.jpg", "time": "2025-01-01T04:13"}, "geometry": {"type": "Point", "coordinates": [141.94, 45.52]}},
+    {"type": "Feature", "properties": {"photo": "waiting.jpg", "time": "2025-01-01T04:55"}, "geometry": {"type": "Point", "coordinates": [141.94, 45.52]}},
+    {"type": "Feature", "properties": {"photo": "fireworks.jpg", "time": "2025-01-01T06:18"}, "geometry": {"type": "Point", "coordinates": [141.94, 45.52]}},
+    {"type": "Feature", "properties": {"photo": "dashinosuke.jpg", "time": "2025-01-01T06:23"}, "geometry": {"type": "Point", "coordinates": [141.94, 45.52]}},
+    {"type": "Feature", "properties": {"photo": "from-the-hill.jpg", "time": "2025-01-01T07:34"}, "geometry": {"type": "Point", "coordinates": [141.94, 45.52]}},
+    {"type": "Feature", "properties": {"photo": "beach.jpg", "time": "2025-01-01T07:35"}, "geometry": {"type": "Point", "coordinates": [141.94, 45.52]}},
+    {"type": "Feature", "properties": {"photo": "packed-bike.jpg", "time": "2025-01-01T08:25"}, "geometry": {"type": "Point", "coordinates": [141.94, 45.52]}},
+    {"type": "Feature", "properties": {"photo": "shining-road.jpg", "time": "2025-01-01T08:54"}, "geometry": {"type": "Point", "coordinates": [141.89, 45.47]}},
+    {"type": "Feature", "properties": {"photo": "small-bike.jpg", "time": "2025-01-01T09:21"}, "geometry": {"type": "Point", "coordinates": [141.84, 45.42]}},
+    {"type": "Feature", "properties": {"photo": "ramen.jpg", "time": "2025-01-01T11:06"}, "geometry": {"type": "Point", "coordinates": [141.8, 45.4]}},
+    {"type": "Feature", "properties": {"photo": "cocoa.jpg", "time": "2025-01-01T11:42"}, "geometry": {"type": "Point", "coordinates": [141.8, 45.4]}},
+    {"type": "Feature", "properties": {"photo": "propeller-plane.jpg", "time": "2025-01-01T11:59"}, "geometry": {"type": "Point", "coordinates": [141.8, 45.4]}},
+    {"type": "Feature", "properties": {"photo": "from-the-plane.jpg", "time": "2025-01-01T12:23"}, "geometry": {"type": "Point", "coordinates": [141.97, 44.9]}},
+    {"type": "Feature", "properties": {"photo": "propeller.jpg", "time": "2025-01-01T12:59"}, "geometry": {"type": "Point", "coordinates": [141.69, 42.78]}},
+    {"type": "Feature", "properties": {"photo": "side-bags.jpg", "time": "2025-01-01T13:34"}, "geometry": {"type": "Point", "coordinates": [141.68, 42.79]}},
+    {"type": "Feature", "properties": {"photo": "chitose-onsen.jpg", "time": "2025-01-01T14:00"}, "geometry": {"type": "Point", "coordinates": [141.68, 42.79]}},
+    {"type": "Feature", "properties": {"photo": "anpan.jpg", "time": "2025-01-01T14:32"}, "geometry": {"type": "Point", "coordinates": [141.68, 42.79]}},
+    {"type": "Feature", "properties": {"photo": "chitose-window.jpg", "time": "2025-01-01T15:15"}, "geometry": {"type": "Point", "coordinates": [141.68, 42.79]}},
+    {"type": "Feature", "properties": {"photo": "torn-bag.jpg", "time": "2025-01-01T18:40"}, "geometry": {"type": "Point", "coordinates": [135.44, 34.79]}}
+  ]
+}
