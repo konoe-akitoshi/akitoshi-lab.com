@@ -21,6 +21,9 @@ export const templateOf = ({ data }: Post): TemplateName =>
 
 export const categoryUrl = (category: CategoryId) => `/blog/category/${category}/`;
 
+/** 記事に付いているタグを、重複なしで返す */
+export const tagsOf = (posts: Post[]) => [...new Set(posts.flatMap((post) => post.data.tags))];
+
 export const tagUrl = (tag: string) => `/blog/tags/${encodeURIComponent(tag)}/`;
 
 /** 2ページ目からはページ番号を付け、題名の重複を防ぐ */

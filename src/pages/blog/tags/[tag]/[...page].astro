@@ -2,12 +2,11 @@
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import Layout from '../../../../layouts/Layout.astro';
 import PostList from '../../../../components/blog/PostList.astro';
-import { getPosts, pageTitle, PAGE_SIZE } from '../../../../lib/posts';
+import { getPosts, pageTitle, PAGE_SIZE, tagsOf, tagUrl } from '../../../../lib/posts';
 
 export const getStaticPaths = (async ({ paginate }) => {
   const posts = await getPosts();
-  const tags = [...new Set(posts.flatMap((post) => post.data.tags))];
-  return tags.flatMap((tag) =>
+  return tagsOf(posts).flatMap((tag) =>
     paginate(
       posts.filter((post) => post.data.tags.includes(tag)),
       { params: { tag }, pageSize: PAGE_SIZE },
@@ -24,6 +23,7 @@ const { tag } = Astro.params;
 <Layout
   title={`${pageTitle(`${tag}の記事`, page.currentPage)} | Akitoshi Lab.`}
   description={`「${tag}」の記事一覧`}
+  ogImage={`${tagUrl(tag)}og.jpg`}
   canonicalUrl={new URL(Astro.url.pathname, Astro.site).href}
   useMainWrapper={false}
 >

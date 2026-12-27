@@ -145,23 +145,76 @@ const photoLayout = (title: string, icon: string, photo: string): Node =>
     ),
   );
 
+/** 記事の写真の場所。cover を先頭に、本文の写真を出てくる順に並べる */
+function photosOf(post: Post): string[] {
+  if (!post.filePath) return [];
+  const { frontmatter, localImagePaths = [] } = (post.rendered?.metadata ?? {}) as {
+    frontmatter?: { cover?: string };
+    localImagePaths?: string[];
+  };
+  const cover = frontmatter?.cover;
+  // 記事のフォルダの外にあるのは、リンクのカードの画像
+  const body = localImagePaths.filter((path) => path.startsWith('./') && path !== cover);
+  const folder = dirname(post.filePath);
+  return [...new Set(cover ? [cover, ...body] : body)].map((path) => resolve(folder, path));
+}
+
+const cropped = (path: string, width: number, height: number) =>
+  sharp(path).rotate().resize(width, height, { fit: 'cover' });
+
 async function loadPhoto(post: Post): Promise<string | undefined> {
-  const { cover } = (post.rendered?.metadata?.frontmatter ?? {}) as { cover?: string };
-  if (!cover || !post.filePath) return undefined;
-  const data = await sharp(resolve(dirname(post.filePath), cover))
-    .rotate()
-    .resize(OG_SIZE.width, OG_SIZE.height, { fit: 'cover' })
-    .jpeg({ quality: 90 })
-    .toBuffer();
+  if (!post.data.cover) return undefined;
+  const data = await cropped(photosOf(post)[0]!, OG_SIZE.width, OG_SIZE.height).jpeg({ quality: 90 }).toBuffer();
   return dataUri('jpeg', data);
+}
+
+/** 写真を敷き詰めるときの [列, 行]。枚数が足りる中で、いちばん多いものを使う */
+const GRIDS = [[4, 3], [3, 2], [2, 2], [2, 1], [1, 1]] as const;
+
+/** どの記事からも同じくらいの枚数を、記事の始めから終わりまで散らして選ぶ */
+function pickPhotos(posts: Post[], count: number): string[] {
+  const share = Math.ceil(count / posts.length);
+  const picked = posts.map((post) => {
+    const photos = photosOf(post);
+    const size = Math.min(share, photos.length);
+    return Array.from({ length: size }, (_, i) => photos[Math.floor((i * photos.length) / size)]!);
+  });
+  // 同じ記事の写真が固まらないよう、1枚ずつ順に取る
+  return Array.from({ length: share }, (_, i) => picked.flatMap((photos) => photos[i] ?? [])).flat().slice(0, count);
+}
+
+/** 記事の写真を敷き詰めた1枚。写真がなければ undefined */
+async function collage(posts: Post[]): Promise<string | undefined> {
+  for (const [columns, rows] of GRIDS) {
+    const photos = pickPhotos(posts, columns * rows);
+    if (photos.length < columns * rows) continue;
+    const width = OG_SIZE.width / columns;
+    const height = OG_SIZE.height / rows;
+    const tiles = await Promise.all(
+      photos.map(async (path, i) => ({
+        input: await cropped(path, width, height).toBuffer(),
+        left: (i % columns) * width,
+        top: Math.floor(i / columns) * height,
+      })),
+    );
+    const data = await sharp({ create: { ...OG_SIZE, channels: 3, background: color.page } })
+      .composite(tiles)
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    return dataUri('jpeg', data);
+  }
+  return undefined;
 }
 
 /** default の cover は作り込んだ絵として扱い、文字を重ねずそのまま使う */
 export const usesCoverAsIs = (post: Post) => Boolean(post.data.cover) && templateOf(post) === 'default';
 
-export async function renderOgImage(post: Post): Promise<Buffer> {
-  const [icon, photo, fonts] = await Promise.all([loadAvatar(), loadPhoto(post), loadFonts()]);
-  const { title } = post.data;
+export const renderOgImage = async (post: Post) => renderImage(post.data.title, await loadPhoto(post));
+
+export const renderTagOgImage = async (tag: string, posts: Post[]) => renderImage(`#${tag}`, await collage(posts));
+
+async function renderImage(title: string, photo: string | undefined): Promise<Buffer> {
+  const [icon, fonts] = await Promise.all([loadAvatar(), loadFonts()]);
   const root = box(
     { width: '100%', height: '100%', fontFamily: 'latin, japanese' },
     photo ? photoLayout(title, icon, photo) : pageLayout(title, icon),
