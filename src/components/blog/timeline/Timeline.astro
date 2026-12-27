@@ -1,25 +1,87 @@
 ---
 import type { Post } from '../../../lib/posts';
-import { categories } from '../../../data/blog';
 import { getTimeline } from './data';
 import TimelineItinerary from './TimelineItinerary.astro';
 import TimelineMap from './TimelineMap.astro';
 
-// 旅の行程。記事のフォルダに timeline.geojson があれば地図と時刻の並びを出し、なければ何も出さない。
+// 旅のログ。記事のフォルダに timeline.geojson があれば地図と時刻の並びを出し、なければ何も出さない。
 // ここは読み込みと配置だけ。地図は TimelineMap、時刻の並びは TimelineItinerary が受け持つ
 interface Props {
   post: Post;
 }
 
-const timeline = await getTimeline(Astro.props.post);
+const { post } = Astro.props;
+const timeline = await getTimeline(post);
 ---
 
 {timeline && (
-  <section class="mb-12 py-6 border-y border-gray-300 sm:flex sm:gap-x-10" aria-label="行程" style={{ '--trip': categories.travel.color }}>
-    <TimelineMap timeline={timeline} class="w-full max-w-70 mx-auto mb-6 sm:m-0 sm:shrink-0 sm:self-start" />
-    <div class="min-w-0 flex-1">
+  <trip-log class="block mb-12" role="region" aria-label="旅のログ" data-timeline={`/blog/${post.id}/timeline.json`}>
+    <div class="grid gap-x-6 gap-y-5 items-center sm:grid-cols-[minmax(0,1fr)_16.5rem]">
+      <TimelineMap timeline={timeline} />
       <TimelineItinerary timeline={timeline} />
-      <p class="m-0 mt-5 text-xs leading-relaxed text-gray-600">Google マップのタイムラインの記録から。地図の線は、大まかな位置です。</p>
     </div>
-  </section>
+    <p class="m-0 mt-3 text-xs leading-relaxed text-gray-600">
+      Google マップのタイムラインの記録から。線は、記録に近い道に沿って引いています。
+    </p>
+  </trip-log>
 )}
+
+<script>
+  // ページを移っても（ClientRouter）その都度動くよう、カスタム要素にする
+  class TripLog extends HTMLElement {
+    #map?: HTMLElement;
+    #live?: Promise<() => void>;
+    #ready = false;
+
+    connectedCallback() {
+      this.#map = this.querySelector<HTMLElement>('[data-map]')!;
+      if (!this.#map.querySelector('picture')) {
+        this.#start();
+        return;
+      }
+      // 触ろうとした時点で読み始める
+      this.addEventListener('pointerenter', this.#start, { once: true });
+      this.addEventListener('focusin', this.#start, { once: true });
+      this.addEventListener('click', this.#replay, true);
+    }
+
+    disconnectedCallback() {
+      this.#live?.then((remove) => remove(), () => {});
+    }
+
+    #start = async () => {
+      this.#live ??= import('./live/index').then(({ mount }) => mount(this, this.#map!));
+      try {
+        await this.#live;
+        this.#ready = true;
+      } catch (error) {
+        // 静止画のまま残す。次に触ったときにやり直す
+        this.#live = undefined;
+        console.error('地図を読み込めませんでした', error);
+      }
+    };
+
+    /** 読み終わる前に押された所を、動く地図に替えたあとで押し直す */
+    #replay = async (event: MouseEvent) => {
+      const target = event.target as Element;
+      // 出典のリンクと、まとめた行の開け閉めは、地図を待たせない
+      if (this.#ready || target.closest('.credit, summary')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.#map!.setAttribute('aria-busy', 'true');
+      await this.#start();
+      this.#map!.removeAttribute('aria-busy');
+      if (this.#ready) (target.closest('button') ?? document.elementFromPoint(event.clientX, event.clientY)?.closest('button'))?.click();
+    };
+  }
+  customElements.define('trip-log', TripLog);
+</script>
+
+<style is:global>
+  /* 地図と時刻の並びの両方で使う色 */
+  trip-log {
+    --ink: #263233;
+    --hover: #f8f3e6;
+    --focus: var(--colors-blue-700);
+  }
+</style>

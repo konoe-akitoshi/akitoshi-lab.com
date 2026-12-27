@@ -1,12 +1,13 @@
-/** 移動手段。line は線の描き方で、地図と行程で同じにする（self: 自分の力で進んだ / ride: 乗り物 / plane: 飛行機） */
+/** 移動手段。色は地図の線と時刻の並びで同じにする。白地と地図の地の両方で読める濃さにする */
 export const modes = {
-  walk: { label: '徒歩', line: 'self' },
-  bike: { label: '自転車', line: 'self' },
-  train: { label: '列車', line: 'ride' },
-  bus: { label: 'バス', line: 'ride' },
-  car: { label: '車', line: 'ride' },
-  ship: { label: '船', line: 'ride' },
-  plane: { label: '飛行機', line: 'plane' },
+  walk: { label: '徒歩', color: '#96620f' },
+  bike: { label: '自転車', color: '#c8432b' },
+  train: { label: '列車', color: '#2a5b82' },
+  bus: { label: 'バス', color: '#3f7048' },
+  car: { label: '車', color: '#6a4f86' },
+  taxi: { label: 'タクシー', color: '#6a4f86' },
+  ship: { label: '船', color: '#0f6b6b' },
+  plane: { label: '飛行機', color: '#46545a' },
 } as const;
 
 export type Mode = keyof typeof modes;

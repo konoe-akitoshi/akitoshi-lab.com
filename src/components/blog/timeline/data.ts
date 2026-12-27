@@ -12,34 +12,53 @@ const position = z.tuple([z.number(), z.number()]);
 
 const legFeature = z.object({
   type: z.literal('Feature'),
-  properties: z.object({ from: place, to: place, start: localTime, end: localTime, mode: z.enum(modeNames), km: z.number() }),
+  properties: z.strictObject({
+    from: place,
+    to: place,
+    start: localTime,
+    end: localTime,
+    mode: z.enum(modeNames),
+    km: z.number(),
+    /** 通った所。線（geometry）は、ここから scripts/timeline-route.ts で引く */
+    via: z.array(position).min(2).optional(),
+    /** 自宅にかかる区間に scripts/timeline.ts が付ける印。残したまま公開しないよう、ここで止める */
+    home: z.undefined({ error: '自宅にかかる区間です。最寄りの駅から始まる（終わる）形に直して、home を消してください' }).optional(),
+    /** 直した理由など、作る側の覚え書き。画面には出さない */
+    note: z.string().optional(),
+  }),
   geometry: z.object({ type: z.literal('LineString'), coordinates: z.array(position).min(2) }),
 });
 const photoFeature = z.object({
   type: z.literal('Feature'),
-  // photo は、記事の本文で使っている写真のファイル名
-  properties: z.object({ photo: z.string(), time: localTime }),
+  properties: z.strictObject({
+    /** 記事の本文で使っている写真のファイル名 */
+    photo: z.string(),
+    /** 撮った時刻。分からなければ書かない */
+    time: localTime.optional(),
+    /** 近くの写真とまとまったとき、一番上に見せる */
+    cover: z.boolean().optional(),
+    /** 地図に置く場所を変えたいときだけ書く。撮った場所（geometry）は元のまま残す */
+    place: position.optional(),
+    note: z.string().optional(),
+  }),
   geometry: z.object({ type: z.literal('Point'), coordinates: position }),
 });
-const schema = z.object({
-  type: z.literal('FeatureCollection'),
-  features: z.array(z.union([legFeature, photoFeature])),
-});
-
 export type Position = z.infer<typeof position>;
-export type Leg = z.infer<typeof legFeature>['properties'] & { path: Position[] };
+export type Leg = Omit<z.infer<typeof legFeature>['properties'], 'via' | 'note' | 'home'> & { path: Position[] };
 export interface Photo {
-  /** 本文の写真へ飛ぶための目印 */
-  id: string;
   image: ImageMetadata;
   /** 本文に書いた説明 */
   alt: string;
-  time: string;
+  time?: string;
+  cover: boolean;
   at: Position;
 }
 export interface TimelineData {
   legs: Leg[];
+  /** timeline.geojson に書いた順。時刻の順に書く */
   photos: Photo[];
+  /** 最初に見せる静止画。scripts/timeline-map.ts で撮る。まだなければ、動く地図を最初から出す */
+  still?: { wide: ImageMetadata; narrow: ImageMetadata };
 }
 
 const files = import.meta.glob<string>('/src/content/blog/*/timeline.geojson', { query: '?raw', import: 'default' });
@@ -52,8 +71,13 @@ export async function getTimeline(post: Post): Promise<TimelineData | undefined>
   if (!load) return undefined;
   const fail = (message: string) => new Error(`${folder}/timeline.geojson: ${message}`);
 
-  const result = schema.safeParse(JSON.parse(await load()));
-  if (!result.success) throw fail(z.prettifyError(result.error));
+  /** どの区間の、どの項目が違うのかを示して止める */
+  const check = <T extends z.ZodType>(schema: T, feature: any, i: number): z.infer<T> => {
+    const result = schema.safeParse(feature);
+    if (result.success) return result.data;
+    const { photo, from, to } = feature.properties ?? {};
+    throw fail(`${i + 1}番目（${photo ?? `${from}→${to}`}）\n${z.prettifyError(result.error)}`);
+  };
 
   // 説明は本文から取り、二重に書かずに済ませる
   const body = (post.body ?? '').replace(/<!--[\s\S]*?-->/g, '');
@@ -61,20 +85,20 @@ export async function getTimeline(post: Post): Promise<TimelineData | undefined>
 
   const legs: Leg[] = [];
   const photos: Photo[] = [];
-  for (const feature of result.data.features) {
-    if ('photo' in feature.properties) {
-      const { photo, time } = feature.properties;
+  for (const [i, feature] of JSON.parse(await load()).features.entries()) {
+    if (feature.geometry?.type === 'Point') {
+      const { properties: { photo, time, cover = false, place: moved }, geometry } = check(photoFeature, feature, i);
       const alt = alts.get(photo);
       const image = images[`${folder}/${photo}`];
       if (!alt || !image) throw fail(`写真「${photo}」が本文にないか、説明がありません`);
-      photos.push({ id: `photo-${photo.replace(/\.\w+$/, '')}`, image: await image(), alt, time, at: feature.geometry.coordinates as Position });
+      photos.push({ image: await image(), alt, time, cover, at: moved ?? geometry.coordinates });
     } else {
-      legs.push({ ...feature.properties, path: feature.geometry.coordinates as Position[] });
+      const { properties: { via: _via, note: _note, home: _home, ...leg }, geometry } = check(legFeature, feature, i);
+      legs.push({ ...leg, path: geometry.coordinates });
     }
   }
   if (legs.length === 0) throw fail('移動の区間がありません');
-  return { legs, photos: photos.sort((a, b) => a.time.localeCompare(b.time)) };
-}
 
-/** 目的地までの区間。地上で最後に着いた所を目的地とする */
-export const goalOf = (legs: Leg[]): Leg => legs.findLast(({ mode }) => mode !== 'plane') ?? legs.at(-1)!;
+  const [wide, narrow] = await Promise.all(['timeline-map.webp', 'timeline-map-narrow.webp'].map((name) => images[`${folder}/${name}`]?.()));
+  return { legs, photos, still: wide && narrow ? { wide, narrow } : undefined };
+}

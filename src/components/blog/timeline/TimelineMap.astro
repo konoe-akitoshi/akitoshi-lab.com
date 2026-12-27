@@ -1,74 +1,243 @@
 ---
 import type { TimelineData } from './data';
-import { drawMap } from './map';
 
-// 地図。ビルド時に描く SVG なので、JavaScript は使わない。色は親の --trip を使う
+// 地図。最初は静止画だけを出し、触ろうとしたときに動く地図（live/）を読み込んで差し替える。
+// 地図のプログラムは圧縮後で約410KB あり、読むだけの人には要らないため
 interface Props {
   timeline: TimelineData;
-  class?: string;
 }
 
-const { timeline, class: className } = Astro.props;
-const width = 280;
-const height = 340;
-const { land, routes, spots, goal } = drawMap(timeline, width, height);
+const { still, legs } = Astro.props.timeline;
+const button = 'grid place-items-center size-9 pointer-coarse:size-11 cursor-pointer hover:bg-gray-100';
+const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
 ---
 
-<svg viewBox={`0 0 ${width} ${height}`} class:list={['block h-auto', className]} role="img" aria-label={`${goal.name}までの道筋の地図`}>
-  <path class="land" d={land} />
-  {routes.map(({ line, d }) => <path class:list={['route', line]} d={d} />)}
-  {spots.map(({ x, y }) => <circle cx={x} cy={y} r="2.5" class="spot" />)}
-  <circle cx={goal.x} cy={goal.y} r="4" class="goal" />
-  <text x={goal.x + (goal.nameOnLeft ? 6 : 10)} y={goal.y - 12} text-anchor={goal.nameOnLeft ? 'end' : 'start'} class="goal-name">{goal.name}</text>
-</svg>
+<!-- 高さは時刻の並びにそろえる。画面より長い日だけ画面の高さで止め、読み進めても付いてくる（目次と同じ位置） -->
+<div class="map relative h-75 rounded-md overflow-hidden sm:sticky sm:top-24 sm:self-stretch sm:h-auto sm:min-h-85 sm:max-h-[calc(100svh-8rem)]" data-map>
+  {still && (
+    <picture>
+      <source media="(width < 40rem)" srcset={still.narrow.src} width={still.narrow.width} height={still.narrow.height} />
+      <img class="absolute inset-0 size-full object-cover" src={still.wide.src} width={still.wide.width} height={still.wide.height} alt={`${names.join('、')}を結ぶ道筋と、撮った写真の地図`} decoding="async" />
+    </picture>
+  )}
+  <div class="tools absolute z-2 grid divide-y divide-gray-200 rounded-md overflow-hidden bg-white text-lg shadow-sm">
+    <button class={button} type="button" data-zoom="in" aria-label="地図を拡大" title="拡大"><span class="i-mdi:plus" aria-hidden="true" /></button>
+    <button class={button} type="button" data-zoom="out" aria-label="地図を縮小" title="縮小"><span class="i-mdi:minus" aria-hidden="true" /></button>
+    <button class={button} type="button" data-zoom="reset" aria-label="地図を最初の範囲に戻す" title="最初の範囲に戻す"><span class="i-mdi:fullscreen" aria-hidden="true" /></button>
+  </div>
+  <p class="credit absolute z-2 right-0 bottom-0 m-0 px-1.5 bg-white/60 text-xs">
+    <a class="text-gray-800 no-underline" href="https://openfreemap.org/">OpenFreeMap</a> <a class="text-gray-800 no-underline" href="https://www.openmaptiles.org/">© OpenMapTiles</a> <a class="text-gray-800 no-underline" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+  </p>
+</div>
 
-<style>
-  .land {
-    fill: #e3e8ed;
+<style is:global>
+  .map {
+    /* 紙に刷ったような色。道筋と写真が主役なので抑える。動く地図（live/）もここから読む */
+    --land: #f3ead7;
+    --wood: #e3dfc0;
+    --sea: #a9c4c3;
+    --coast: #4d6466;
+    --road: #dfd0b2;
+    --rail: #9c8f78;
+    /* 地図の端から、ボタンや全体図までの間 */
+    --edge: 0.625rem;
+    container-type: inline-size;
+    background: var(--land);
   }
 
-  .route {
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .map[aria-busy='true'] {
+    cursor: progress;
   }
 
-  .route.self {
-    stroke: var(--trip);
-    stroke-width: 3.5;
+  .map .canvas,
+  .map .pins,
+  .map .pins svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
 
-  .route.ride {
-    stroke: #6a7282;
-    stroke-width: 1.5;
+  .map .tools {
+    top: var(--edge);
+    right: var(--edge);
   }
 
-  .route.plane {
-    stroke: #6a7282;
-    stroke-width: 1;
-    stroke-dasharray: 3 4;
+  .map button:focus-visible,
+  .map a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
   }
 
-  /* 写真を撮った所 */
-  .spot {
-    fill: #fff;
-    stroke: #4a5565;
-    stroke-width: 1.5;
-  }
-
-  .goal {
-    fill: #fff;
-    stroke: var(--trip);
-    stroke-width: 2.5;
-  }
-
-  .goal-name {
-    fill: #101828;
-    font-size: 13px;
-    font-weight: 500;
+  .map .name {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--ink);
+    -webkit-text-stroke: 0.25rem var(--land);
     paint-order: stroke;
-    stroke: #fff;
-    stroke-width: 3;
-    stroke-linejoin: round;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .map .badge {
+    border-color: var(--land);
+    pointer-events: none;
+  }
+
+  .map .dot,
+  .map .pins {
+    pointer-events: none;
+  }
+
+  .map .pins {
+    z-index: 1;
+  }
+
+  .map .pin {
+    position: absolute;
+    width: 3rem;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 0 0 2px #fff, 0 1px 4px 2px rgb(0 0 0 / 0.2);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  @container (min-width: 24rem) {
+    .map .pin {
+      width: 3.5rem;
+    }
+  }
+
+  .map .pin:hover {
+    z-index: 1;
+    box-shadow: 0 0 0 3px #fff, 0 2px 6px 3px rgb(0 0 0 / 0.27);
+  }
+
+  .map .pin img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+
+  .map .pin span {
+    position: absolute;
+    right: -0.375rem;
+    bottom: -0.375rem;
+    min-width: 1.25rem;
+    padding: 0 0.3125rem;
+    border-radius: 1em;
+    background: var(--ink);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+  }
+
+  .map .inset {
+    position: absolute;
+    z-index: 2;
+    width: clamp(4.75rem, 24%, 6.5rem);
+    aspect-ratio: 5 / 6;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+    cursor: pointer;
+  }
+
+  .map .inset[data-corner$='left'] {
+    left: var(--edge);
+  }
+
+  .map .inset[data-corner$='right'] {
+    right: var(--edge);
+  }
+
+  .map .inset[data-corner^='top'] {
+    top: var(--edge);
+  }
+
+  .map .inset[data-corner^='bottom'] {
+    bottom: var(--edge);
+  }
+
+  /* 右下は出典の上に置く */
+  .map .inset[data-corner='bottom-right'] {
+    bottom: calc(var(--edge) + 1.25rem);
+  }
+
+  .map .inset-map {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .map .speck {
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--mode);
+  }
+
+  .map .viewer {
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    background: var(--ink);
+    color: #fff;
+    font-size: 0.8125rem;
+  }
+
+  .map .viewer > img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .map .viewer > div {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.375rem;
+  }
+
+  .map .viewer span {
+    flex: 1;
+    padding-left: 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .map .viewer button {
+    width: 2.75rem;
+    aspect-ratio: 1;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: inherit;
+    font-size: 1.25rem;
+    cursor: pointer;
+  }
+
+  .map .viewer button:hover {
+    background: rgb(255 255 255 / 0.13);
+  }
+
+  .map .viewer a {
+    padding: 0.75rem 0.5rem;
+    color: inherit;
+  }
+
+  .map .viewer :is(a, button):focus-visible {
+    outline-color: #fff;
   }
 </style>
