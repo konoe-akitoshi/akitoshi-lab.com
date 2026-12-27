@@ -1,0 +1,70 @@
+---
+// 動画と投稿のカード（integrations/embeds.mjs）を、その場で公式の埋め込みに替える。JavaScript がなければ、元のページへのリンクになる。
+// YouTube は押されるまで何も読み込まない。X は荷札と見た目が違いすぎるので、画面に来るかなり手前で先に替えておく
+---
+
+<script>
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-youtube]')) {
+    link.addEventListener('click', (event) => {
+      // 新しいタブで開く操作は、リンクのまま通す
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      const { youtube, start, title } = link.dataset;
+      const player = document.createElement('iframe');
+      player.src = `https://www.youtube-nocookie.com/embed/${youtube}?autoplay=1${start ? `&start=${start}` : ''}`;
+      player.title = title ?? '';
+      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      player.referrerPolicy = 'strict-origin-when-cross-origin';
+      link.replaceWith(player);
+      player.focus();
+    });
+  }
+
+  interface XWidgets {
+    widgets: { createTweet(id: string, target: HTMLElement, options: Record<string, unknown>): Promise<HTMLElement | undefined> };
+  }
+
+  let xScript: Promise<XWidgets> | undefined;
+  const loadX = () =>
+    (xScript ??= new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://platform.twitter.com/widgets.js';
+      script.onload = () => resolve((window as unknown as { twttr: XWidgets }).twttr);
+      script.onerror = reject;
+      document.head.append(script);
+    }));
+
+  async function showTweet(link: HTMLAnchorElement) {
+    const card = link.closest<HTMLElement>('.embed-post')!;
+    const place = document.createElement('div');
+    place.className = 'embed-tweet';
+    // できあがるまでは、荷札の裏で見えないまま作る
+    place.style.cssText = `position: absolute; visibility: hidden; width: ${card.offsetWidth}px`;
+    card.after(place);
+    try {
+      const { widgets } = await loadX();
+      if (!(await widgets.createTweet(link.dataset.tweet!, place, { lang: 'ja', dnt: true, conversation: 'none' }))) throw new Error('表示できない投稿');
+      card.remove();
+      place.removeAttribute('style');
+    } catch {
+      // 消された投稿や、X を遮断している環境では、荷札のまま残す
+      place.remove();
+    }
+  }
+
+  const tweets = document.querySelectorAll<HTMLAnchorElement>('a[data-tweet]');
+  const near = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        near.unobserve(target);
+        void showTweet(target as HTMLAnchorElement);
+      }
+    },
+    { rootMargin: '3000px 0px' },
+  );
+  const watch = () => tweets.forEach((link) => near.observe(link));
+  // 記事そのものの表示を先に終わらせる
+  if (document.readyState === 'complete') watch();
+  else window.addEventListener('load', watch, { once: true });
+</script>

@@ -1,0 +1,272 @@
+/* URL だけの行から作るカード（integrations/embeds.mjs） */
+
+/* リンクは荷札。紙の輪郭は影で描く（切り抜いた形には枠線が付かないため） */
+.article-body .embed-link {
+  display: block;
+  filter: drop-shadow(0 0 0.6px #6a7282) drop-shadow(0 1px 1px rgb(17 24 39 / 0.12));
+  color: inherit;
+  text-decoration: none;
+}
+
+.article-body .embed-link:hover {
+  filter: drop-shadow(0 0 0.8px #111827) drop-shadow(0 1px 1px rgb(17 24 39 / 0.2));
+}
+
+.article-body .embed-link:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+
+/* 寸法の基準:
+   - 角は 20px 落とし、穴の中心も左から 20px。落とし終わりが穴の真上に来る
+   - 写真は左の端まで敷き、穴は写真の上に開ける。写真がなければ、文字は穴を避けて 40px から始める
+   - 丸みは、落とした角も右の角もすべて 8px
+   上の角、下の角、穴のある縁、残りの面、の4枚を合わせて切り抜く */
+.article-body .embed-tag {
+  display: flex;
+  min-height: 6.5rem;
+  border-radius: 0 8px 8px 0;
+  overflow: hidden;
+  background: #fff;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='24'%3E%3Cpath d='M32 0H23.31A8 8 0 0 0 17.66 2.34L2.34 17.66A8 8 0 0 0 0 23.31V24H32Z'/%3E%3C/svg%3E") 0 0 / 32px 24px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='24'%3E%3Cpath d='M32 24H23.31A8 8 0 0 1 17.66 21.66L2.34 6.34A8 8 0 0 1 0 .69V0H32Z'/%3E%3C/svg%3E") 0 100% / 32px 24px no-repeat,
+    radial-gradient(circle at 20px 50%, #0000 5.75px, #000 6.25px) 0 50% / 32px calc(100% - 47px) no-repeat,
+    linear-gradient(#000 0 0) 100% 0 / calc(100% - 31.5px) 100% no-repeat;
+}
+
+.article-body .embed-link:hover .embed-tag {
+  background: #f3f4f6;
+}
+
+.article-body .embed-tag > img {
+  flex: none;
+  width: 7rem;
+  height: auto;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.article-body .embed-text {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  padding: 1rem 1rem 1rem 40px;
+}
+
+.article-body img + .embed-text {
+  padding: 0.75rem;
+}
+
+.article-body .embed-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.article-body .embed-source {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.article-body .embed-link .embed-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.75rem;
+}
+
+.article-body .embed-link .embed-source > span {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.article-body .embed-link .embed-source img {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 2px;
+}
+
+.article-body .embed-link time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 投稿の札 */
+.article-body .embed-post {
+  position: relative;
+  padding: 0;
+  border: 0;
+}
+
+.article-body .embed-post p {
+  margin: 0;
+  line-height: 1.7;
+  color: #111827;
+}
+
+.article-body .embed-post .embed-source {
+  margin-top: 0.5rem;
+}
+
+.article-body .embed-post a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.article-body .embed-post a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.article-body .embed-post a:focus-visible {
+  outline: none;
+}
+
+.article-body .embed-post a:focus-visible::after {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+
+/* X の埋め込み。上下の間隔は本文に合わせる */
+.article-body .embed-tweet .twitter-tweet {
+  margin: 0 !important;
+}
+
+.article-body .embed-video :is(a, iframe) {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #111827;
+}
+
+.article-body .embed-video img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 再生の印 */
+.article-body .embed-video a::before,
+.article-body .embed-video a::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.article-body .embed-video a::before {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: rgb(17 24 39 / 0.8);
+}
+
+.article-body .embed-video a:hover::before {
+  background: #111827;
+}
+
+.article-body .embed-video a::after {
+  width: 1.25rem;
+  height: 1.5rem;
+  /* 三角は重心が左に寄るので、少し右へ置く */
+  margin-left: 0.15rem;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+@media (min-width: 640px) {
+  .article-body .embed-tag {
+    min-height: 7.25rem;
+  }
+
+  .article-body .embed-tag > img {
+    width: 11rem;
+  }
+
+  .article-body img + .embed-text {
+    padding: 1rem 1.25rem;
+  }
+}
+
+/* 切符の案。integrations/embeds.mjs の切符と一緒に戻し、上の .embed-tag を外す
+.article-body .embed-link {
+  display: flex;
+}
+
+.article-body :is(.embed-ticket, .embed-stub) {
+  --notch: radial-gradient(circle 7px at var(--side) 0, #0000 7px, #fff 7.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle 7px at var(--side) 100%, #0000 7px, #fff 7.5px) bottom / 100% 51% no-repeat;
+  background: var(--notch);
+}
+
+.article-body .embed-ticket {
+  --side: 100%;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 5.5rem;
+  border-radius: 4px 0 0 4px;
+  overflow: hidden;
+}
+
+.article-body .embed-ticket > img {
+  flex: none;
+  width: 7rem;
+  height: auto;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.article-body .embed-stub {
+  --side: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  border-radius: 0 4px 4px 0;
+  transform-origin: 0 100%;
+  transition: transform 0.18s ease-out;
+}
+
+.article-body .embed-stub::before {
+  content: '';
+  position: absolute;
+  inset: 10px auto 10px -1px;
+  border-left: 2px dotted #99a1af;
+}
+
+.article-body .embed-link:is(:hover, :focus-visible) .embed-stub {
+  transform: translateX(7px) rotate(4deg);
+}
+
+@media (max-width: 639px) {
+  .article-body .embed-from {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .article-body .embed-ticket > img {
+    width: 11rem;
+  }
+
+  .article-body .embed-stub {
+    width: 4.5rem;
+  }
+}
+*/

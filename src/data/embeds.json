@@ -1,0 +1,227 @@
+{
+  "http://www.honen-in.jp/": {
+    "type": "link",
+    "title": "法然院のホームページ",
+    "checked": "2026-12-28",
+    "icon": "icon-www.honen-in.jp.webp"
+  },
+  "http://www.kamigamojinja.jp": {
+    "type": "link",
+    "title": "賀茂別雷神社（上賀茂神社：かみがもじんじゃ）公式Webサイト",
+    "checked": "2026-12-28",
+    "icon": "icon-www.kamigamojinja.jp.webp",
+    "image": "1700a2901768.webp"
+  },
+  "https://biwakososui-museum.city.kyoto.lg.jp/": {
+    "type": "link",
+    "title": "琵琶湖疏水記念館",
+    "checked": "2026-12-28",
+    "icon": "icon-biwakososui-museum.city.kyoto.lg.jp.webp"
+  },
+  "https://github.com/konoe-akitoshi/cms": {
+    "type": "link",
+    "title": "GitHub - konoe-akitoshi/cms",
+    "checked": "2026-12-28",
+    "icon": "icon-github.com.webp",
+    "image": "aa1e41e395d8.webp"
+  },
+  "https://inari.jp": {
+    "type": "link",
+    "title": "伏見稲荷大社",
+    "checked": "2026-12-28",
+    "icon": "icon-inari.jp.webp"
+  },
+  "https://kifunejinja.jp": {
+    "type": "link",
+    "title": "貴布禰総本宮 貴船神社",
+    "checked": "2026-12-28",
+    "icon": "icon-kifunejinja.jp.webp",
+    "image": "5ffe3348cf38.webp"
+  },
+  "https://kyotocity-kyocera.museum": {
+    "type": "link",
+    "title": "京都市京セラ美術館",
+    "checked": "2026-12-28",
+    "icon": "icon-kyotocity-kyocera.museum.webp",
+    "image": "2e335b5f8fa1.webp"
+  },
+  "https://kyotopi.jp/articles/F7x2k": {
+    "type": "link",
+    "title": "【京都建物ぶらり】日本最古の現役武道館☆武道の歴史を語る殿堂「京都市武道センター」",
+    "checked": "2026-12-28",
+    "icon": "icon-kyotopi.jp.webp",
+    "image": "a039e27888dc.webp"
+  },
+  "https://titech-ssr.blog.jp/archives/1063307440.html": {
+    "type": "link",
+    "title": "セイの6時間，始まる : 東京工業大学 ロボット技術研究会",
+    "checked": "2026-12-28",
+    "icon": "icon-titech-ssr.blog.jp.webp",
+    "image": "d705101664dd.webp"
+  },
+  "https://ueda-coffee.com/starbucks-okazaki/": {
+    "type": "link",
+    "title": "読書に最適！京都岡崎 蔦屋書店のスターバックスに行ってみた - 上田珈琲研究所",
+    "checked": "2026-12-28",
+    "icon": "icon-ueda-coffee.com.webp"
+  },
+  "https://www.8284.co.jp/shop/8284nosato.html": {
+    "type": "link",
+    "title": "本家西尾八ッ橋｜西尾八ッ橋の里（西尾八ッ橋別邸）",
+    "checked": "2026-12-28",
+    "icon": "icon-www.8284.co.jp.webp"
+  },
+  "https://www.eikando.or.jp": {
+    "type": "link",
+    "title": "永観堂(Eikando,Kyoto)",
+    "checked": "2026-12-28",
+    "icon": "icon-www.eikando.or.jp.webp"
+  },
+  "https://www.gekkeikan.co.jp/enjoy/museum/": {
+    "type": "link",
+    "title": "月桂冠大倉記念館",
+    "checked": "2026-12-28",
+    "icon": "icon-www.gekkeikan.co.jp.webp",
+    "image": "9d8a99332d4e.webp"
+  },
+  "https://www.heian-yatsuhashi.com/": {
+    "type": "link",
+    "title": "京都銘菓八ツ橋のOEM製造 平安八ツ橋本舗です。",
+    "checked": "2026-12-28",
+    "icon": "icon-www.heian-yatsuhashi.com.webp",
+    "image": "f8038d8f5dcb.webp"
+  },
+  "https://www.kiyomizudera.or.jp": {
+    "type": "link",
+    "title": "音羽山 清水寺",
+    "checked": "2026-12-28",
+    "icon": "icon-www.kiyomizudera.or.jp.webp",
+    "image": "629bc63239a0.webp"
+  },
+  "https://www.kyohaku.go.jp": {
+    "type": "link",
+    "title": "京都国立博物館",
+    "checked": "2026-12-28",
+    "icon": "icon-www.kyohaku.go.jp.webp",
+    "image": "8cd527f414a7.webp"
+  },
+  "https://www.kyoto-aquarium.com": {
+    "type": "link",
+    "title": "梅小路京都西駅からすぐ「京都水族館」【公式サイト】",
+    "checked": "2026-12-28",
+    "icon": "icon-www.kyoto-aquarium.com.webp",
+    "image": "b3288a3d22d6.webp"
+  },
+  "https://www.kyotorailwaymuseum.jp": {
+    "type": "link",
+    "title": "京都鉄道博物館 公式サイト｜見る、さわる、体験する",
+    "checked": "2026-12-28",
+    "image": "c7587b203642.webp"
+  },
+  "https://www.library.pref.kyoto.jp": {
+    "type": "link",
+    "title": "京都府立図書館",
+    "checked": "2026-12-28",
+    "icon": "icon-www.library.pref.kyoto.jp.webp"
+  },
+  "https://www.phantaporta.com/2017/12/blog-post614.html": {
+    "type": "link",
+    "title": "パンタポルタ: 冒険に出るその前に！ 知っておきたい中世聖職者の服装",
+    "checked": "2026-12-28",
+    "icon": "icon-www.phantaporta.com.webp",
+    "image": "79e5d7176c39.webp"
+  },
+  "https://www.sanjusangendo.jp": {
+    "type": "link",
+    "title": "蓮華王院 三十三間堂",
+    "checked": "2026-12-28",
+    "icon": "icon-www.sanjusangendo.jp.webp",
+    "image": "f4efb7f7f945.webp"
+  },
+  "https://www.shimogamo-jinja.or.jp": {
+    "type": "link",
+    "title": "京都・世界遺産 下鴨神社（賀茂御祖神社）",
+    "checked": "2026-12-28",
+    "icon": "icon-www.shimogamo-jinja.or.jp.webp",
+    "image": "43bcc0d3b84d.webp"
+  },
+  "https://www.shogoin.or.jp/": {
+    "type": "link",
+    "title": "聖護院門跡",
+    "checked": "2026-12-28",
+    "icon": "icon-www.shogoin.or.jp.webp"
+  },
+  "https://www.shokoku-ji.jp/ginkakuji/": {
+    "type": "link",
+    "title": "銀閣寺 | 臨済宗相国寺派",
+    "checked": "2026-12-28",
+    "icon": "icon-www.shokoku-ji.jp.webp"
+  },
+  "https://www.shokoku-ji.jp/kinkakuji/": {
+    "type": "link",
+    "title": "金閣寺 | 臨済宗相国寺派",
+    "checked": "2026-12-28",
+    "icon": "icon-www.shokoku-ji.jp.webp"
+  },
+  "https://www.tenryuji.com": {
+    "type": "link",
+    "title": "世界遺産｜京都 嵯峨嵐山 臨済宗大本山 天龍寺 公式ホームページ",
+    "checked": "2026-12-28",
+    "icon": "icon-www.tenryuji.com.webp"
+  },
+  "https://www.yasaka-jinja.or.jp": {
+    "type": "link",
+    "title": "八坂神社",
+    "checked": "2026-12-28",
+    "icon": "icon-www.yasaka-jinja.or.jp.webp",
+    "image": "577211d6a36c.webp"
+  },
+  "https://www2.city.kyoto.lg.jp/somu/rekishi/fm/ishibumi/html/mi004.html": {
+    "type": "link",
+    "title": "MI004 羅城門遺址",
+    "checked": "2026-12-28",
+    "icon": "icon-www2.city.kyoto.lg.jp.webp"
+  },
+  "https://www2.city.kyoto.lg.jp/somu/rekishi/fm/ishibumi/html/na149.html": {
+    "type": "link",
+    "title": "NA149 本能寺跡",
+    "checked": "2026-12-28",
+    "icon": "icon-www2.city.kyoto.lg.jp.webp"
+  },
+  "https://x.com/honzawa2150/status/1862271550571126888": {
+    "type": "post",
+    "author": "本沢温泉｜日本最高所野天風呂",
+    "handle": "@honzawa2150",
+    "date": "2024-11-28",
+    "text": "気温マイナス5度。曇り。\n本沢温泉はすっかり冬になりました。冬もたくさんの方が野天風呂に\n来てくれます！",
+    "icon": "icon-x.com.webp"
+  },
+  "https://yamap.com/activities/5395068": {
+    "type": "link",
+    "title": "冬の八ヶ岳 〜雪の本沢温泉野天風呂♨️〜 / hipopoの登山データ | YAMAP / ヤマップ",
+    "checked": "2026-12-28",
+    "icon": "icon-yamap.com.webp",
+    "image": "56a893317967.webp"
+  },
+  "https://youtu.be/4hg-Ke3arn0?list=RD4hg-Ke3arn0": {
+    "type": "youtube",
+    "id": "4hg-Ke3arn0",
+    "title": "Gregorian \"Viva La Vida\" (Official Music Video)",
+    "author": "earMUSIC",
+    "image": "33a094efd879.webp"
+  },
+  "https://zenn.dev/catnose99/articles/f8a90a1616dfb3": {
+    "type": "link",
+    "title": "しずかなインターネットの技術構成",
+    "checked": "2026-12-28",
+    "icon": "icon-zenn.dev.webp",
+    "image": "1f4106924f93.webp"
+  },
+  "https://zenn.dev/konoe_akitoshi/articles/9a25b2564f8408": {
+    "type": "link",
+    "title": "Fusionでスレッドミルを使う",
+    "checked": "2026-12-28",
+    "icon": "icon-zenn.dev.webp",
+    "image": "93ac809f00f9.webp"
+  }
+}

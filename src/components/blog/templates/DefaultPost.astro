@@ -1,11 +1,13 @@
 ---
 import type { MarkdownHeading } from 'astro';
 import { Image } from 'astro:assets';
+import EmbedPlayer from '../EmbedPlayer.astro';
 import PostFooter from '../PostFooter.astro';
 import PostMeta from '../PostMeta.astro';
 import Toc from '../Toc.astro';
 import type { Post } from '../../../lib/posts';
 import '../../../styles/article.css';
+import '../../../styles/embeds.css';
 
 interface Props {
   post: Post;
@@ -57,6 +59,7 @@ const showToc = tocHeadings.length > 1;
       <div class="article-body">
         <slot />
       </div>
+      {/data-(youtube|tweet)=/.test(post.rendered?.html ?? '') && <EmbedPlayer />}
 
       <PostFooter post={post} />
     </div>

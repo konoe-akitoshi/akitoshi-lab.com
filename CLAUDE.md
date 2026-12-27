@@ -38,7 +38,7 @@ description: "Description text"   # works only, optional
 ### Blog
 - Posts are Markdown in `src/content/blog/<slug>/index.md`, with images in the same folder. Frontmatter and writing rules are in the ブログ section of `README.md`; copy `markdown-sample` to start
 - `category` classifies a post, `template` decides its look. `src/data/blog.ts` maps each category to its default template, and a post can override it. Templates live in `src/components/blog/templates/`
-- Keep to Astro's built-in features (default Markdown processor, `paginate`, `@astrojs/rss`); do not add custom Markdown plugins
+- Keep to Astro's built-in features (default Markdown processor, `paginate`, `@astrojs/rss`); do not add custom Markdown plugins. The one exception is `integrations/embeds.mjs`, which turns a URL alone on a line into a card (run `bun scripts/embeds.ts` after adding one)
 - Resize images used in a post body to 1600px wide or less before adding them (Markdown images cannot take `sizes`, so wide screens load the original width)
 - When drafting a post, set `draft: true` and do not invent facts or experiences the author has not stated
 

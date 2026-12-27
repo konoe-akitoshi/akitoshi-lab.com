@@ -3,6 +3,8 @@ import { defineConfig } from 'astro/config';
 import UnoCSS from '@unocss/astro';
 import sitemap from "@astrojs/sitemap";
 import svelte from '@astrojs/svelte';
+import { satteri } from '@astrojs/markdown-satteri';
+import { embeds, watchEmbeds } from './integrations/embeds.mjs';
 import criticalCss from './integrations/critical-css.mjs';
 import { EventEmitter } from 'node:events';
 
@@ -15,9 +17,13 @@ export default defineConfig({
     UnoCSS(),
     sitemap(),
     svelte(),
+    watchEmbeds(),
     // ビルド後の HTML を処理するので最後に置く
     criticalCss(),
   ],
+  markdown: {
+    processor: satteri({ hastPlugins: [embeds()] }),
+  },
   // 旧ブログ（blog.akitoshi-lab.com/posts/<ID>）から移した記事。外部に残るリンクを新しい URL へ送る
   redirects: {
     '/posts/40994157-b89f-45e7-940a-3dcd6588b5bb': '/blog/om-d-e-m1-lcd/',
