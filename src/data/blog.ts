@@ -13,6 +13,7 @@ interface Category {
 export const categories = {
   tech: { label: '技術', color: 'oklch(0.55 0.17 38)', template: 'default' },
   travel: { label: '旅行', color: 'oklch(0.47 0.09 240)', template: 'travel' },
+  misc: { label: '雑記', color: 'oklch(0.5 0.1 150)', template: 'default' },
 } satisfies Record<string, Category>;
 
 export type CategoryId = keyof typeof categories;

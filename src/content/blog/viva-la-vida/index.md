@@ -2,7 +2,8 @@
 title: "viva la vidaを聴いて"
 description: "viva la vidaのカバー動画を見て、服装がどこから来ているのか気になったので調べてみた。"
 pubDate: 2025-07-29
-tags: ["雑記", "音楽"]
+category: misc
+tags: ["音楽"]
 ---
 
 普通の感じの感想記事。
