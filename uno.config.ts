@@ -1,6 +1,7 @@
 // uno.config.ts
 import { defineConfig, presetWind4 } from 'unocss'
 import { presetIcons } from 'unocss'
+import { colors } from '@unocss/preset-wind4/colors'
 import { FileSystemIconLoader } from '@iconify/utils/lib/loader/node-loaders'
 
 export default defineConfig({
@@ -56,12 +57,13 @@ export default defineConfig({
         'monospace',
       ],
     },
+    // 'theme(colors.gray.50)' のような文字列は変換されず、無効な CSS のまま出力される。値そのものを渡す
     colors: {
-      background: 'theme(colors.gray.50)',
-      text: 'theme(colors.gray.900)',
-      primary: 'theme(colors.blue.500)',
-      secondary: 'theme(colors.gray.500)',
-      accent: 'theme(colors.orange.500)',
+      background: colors.gray[50],
+      text: colors.gray[900],
+      primary: colors.blue[500],
+      secondary: colors.gray[500],
+      accent: colors.orange[500],
     },
   },
   shortcuts: {

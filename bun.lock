@@ -33,6 +33,7 @@
         "@unocss/astro": "^66.14.0",
         "@unocss/preset-icons": "^66.14.0",
         "@unocss/preset-wind": "^66.14.0",
+        "@unocss/preset-wind4": "^66.14.0",
         "@unocss/reset": "^66.14.0",
         "beasties": "^0.5.7",
         "budoux": "^0.11.0",
