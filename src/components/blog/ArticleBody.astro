@@ -50,7 +50,6 @@ import '../../styles/article.css';
         index,
         // 本文に出ている画像を先に見せ、拡大した大きさに合う版へ替える
         dataSource: this.#photos.map((photo) => ({
-          element: photo,
           msrc: photo.currentSrc,
           src: photo.src,
           srcset: photo.srcset,
@@ -62,7 +61,9 @@ import '../../styles/article.css';
         tapAction: 'close',
         zoom: false,
         bgOpacity: 1,
-        showHideAnimationType: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'zoom',
+        // 元の位置から広げると、写真が上に固定したヘッダーの手前へ飛び出すので、その場で切り替える
+        showHideAnimationType: 'fade',
+        returnFocus: false,
         closeTitle: '閉じる',
         arrowPrevTitle: '前の写真',
         arrowNextTitle: '次の写真',
@@ -80,6 +81,8 @@ import '../../styles/article.css';
       viewer.on('destroy', () => {
         back?.destroy();
         this.#opened = undefined;
+        // PhotoSwipe に任せると、画面の端で切れた写真を見せようとしてページが動く
+        this.#photos[index].focus({ preventScroll: true });
       });
       viewer.init();
     }
