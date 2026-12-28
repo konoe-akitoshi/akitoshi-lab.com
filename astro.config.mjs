@@ -6,6 +6,7 @@ import svelte from '@astrojs/svelte';
 import { satteri } from '@astrojs/markdown-satteri';
 import { embeds, watchEmbeds } from './integrations/embeds.mjs';
 import criticalCss from './integrations/critical-css.mjs';
+import checkCss from './integrations/check-css.mjs';
 import { EventEmitter } from 'node:events';
 
 EventEmitter.defaultMaxListeners = 20;
@@ -20,6 +21,7 @@ export default defineConfig({
     watchEmbeds(),
     // ビルド後の HTML を処理するので最後に置く
     criticalCss(),
+    checkCss(),
   ],
   markdown: {
     processor: satteri({ hastPlugins: [embeds()] }),
