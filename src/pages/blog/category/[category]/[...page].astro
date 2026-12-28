@@ -27,7 +27,7 @@ const { label } = categories[category];
   canonicalUrl={new URL(Astro.url.pathname, Astro.site).href}
   useMainWrapper={false}
 >
-  <main class="max-w-3xl mx-auto p-5 sm:pt-10 pb-24">
+  <main class="page max-w-3xl pb-24">
     {/* 切り替えても見出しが動かないよう、Blog のまま変えない */}
     <h1 class="text-3xl mb-6">Blog<span class="sr-only">: {label}</span></h1>
     <CategoryNav current={category} />

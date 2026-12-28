@@ -41,6 +41,9 @@ export default defineConfig({
     },
   },
   shortcuts: {
+    // ページの外側の余白。スマホでは上も左右と同じ幅にする（写真は四方がそろい、文字は行の中の空きの分だけ広く見える）。
+    // 左右が大きく空く画面では、見出しと本文の間（mb-10）と同じだけ空ける
+    'page': 'mx-auto p-5 sm:pt-10',
     'btn': 'inline-flex items-center justify-start gap-2 p-3 rounded-lg cursor-pointer transition-colors duration-300',
     'btn-primary': 'btn bg-primary text-white hover:bg-blue-600 active:bg-blue-700',
     'btn-secondary': 'btn bg-gray-600 text-white hover:bg-gray-700 active:bg-gray-800',

@@ -71,7 +71,7 @@
   ] as const;
 </script>
 
-<div class="max-w-4xl mx-auto py-8 px-4">
+<div>
   <div class="mb-8">
     <h1 class="text-2xl font-bold text-slate-900 mb-2">訪問マップ</h1>
     <p class="text-sm text-stone-500">旅行・仕事での訪問記録</p>

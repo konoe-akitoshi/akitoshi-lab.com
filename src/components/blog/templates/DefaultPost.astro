@@ -23,7 +23,7 @@ const tocHeadings = headings.filter(
 const showToc = tocHeadings.length > 1;
 ---
 
-<main class:list={['mx-auto p-5 sm:pt-10 pb-24', showToc ? 'max-w-3xl lg:max-w-5xl' : 'max-w-3xl']}>
+<main class:list={['page pb-24', showToc ? 'max-w-3xl lg:max-w-5xl' : 'max-w-3xl']}>
   {/* 広い画面では、1段目に題名、2段目に本文と目次を並べ、目次の始まりを本文にそろえる */}
   <article class:list={[showToc && 'lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-x-12']}>
     <header class="mb-10 min-w-0 lg:col-start-1">
