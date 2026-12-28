@@ -24,6 +24,9 @@ const durationOf = ({ start, end }: Leg) => {
 
 const distanceOf = (km: number) => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toLocaleString('ja-JP', { maximumFractionDigits: 1 })}km`);
 
+/** 地名を Google マップで開く。地名は、検索してその場所が出る正式な名前で書く */
+export const mapUrl = (name: string) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: name })}`;
+
 export function buildDays({ legs }: TimelineData) {
   const rowsOf = (leg: Leg, i: number): Row[] => {
     const sameDay = (other?: Leg) => other?.start.slice(0, 10) === leg.start.slice(0, 10);

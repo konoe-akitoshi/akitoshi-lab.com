@@ -3,6 +3,7 @@ import type { Post } from '../../../lib/posts';
 import { getTimeline } from './data';
 import TimelineItinerary from './TimelineItinerary.astro';
 import TimelineMap from './TimelineMap.astro';
+import TimelineShare from './TimelineShare.astro';
 
 // 旅のログ。記事のフォルダに timeline.geojson があれば地図と時刻の並びを出し、なければ何も出さない。
 // ここは読み込みと配置だけ。地図は TimelineMap、時刻の並びは TimelineItinerary が受け持つ
@@ -20,9 +21,12 @@ const timeline = await getTimeline(post);
       <TimelineMap timeline={timeline} />
       <TimelineItinerary timeline={timeline} />
     </div>
-    <p class="m-0 mt-3 text-xs leading-relaxed text-gray-600">
-      Google マップのタイムラインの記録から。線は、記録に近い道に沿って引いています。
-    </p>
+    <div class="mt-4 flex items-center justify-between gap-6">
+      <p class="m-0 text-xs leading-relaxed text-gray-600">
+        Google マップのタイムラインの記録から。線は、記録に近い道に沿って引いています。
+      </p>
+      <TimelineShare timeline={timeline} slug={post.id} />
+    </div>
   </trip-log>
 )}
 
@@ -64,8 +68,8 @@ const timeline = await getTimeline(post);
     /** 読み終わる前に押された所を、動く地図に替えたあとで押し直す */
     #replay = async (event: MouseEvent) => {
       const target = event.target as Element;
-      // 出典のリンクと、まとめた行の開け閉めは、地図を待たせない
-      if (this.#ready || target.closest('.credit, summary')) return;
+      // 地図を使わないもの（リンクと、まとめた行の開け閉め）は待たせない
+      if (this.#ready || target.closest('a, summary')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       this.#map!.setAttribute('aria-busy', 'true');

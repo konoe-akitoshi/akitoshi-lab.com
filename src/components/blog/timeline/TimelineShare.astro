@@ -1,0 +1,63 @@
+---
+import type { TimelineData } from './data';
+import { focusOf } from './focus';
+import { modes } from './modes';
+
+// 行程データ（GeoJSON）を、AI や、ほかの地図の道具に渡すボタン。押すと端末の共有を開き、共有のないブラウザーでは保存する
+interface Props {
+  timeline: TimelineData;
+  slug: string;
+}
+
+const { timeline, slug } = Astro.props;
+
+// 軌跡を、共有のアイコン（Material Design Icons）と同じ、24 の枠の内側 20 に収まる絵にする。経度1度の幅は緯度で変わるので、形がゆがまないように縮める
+const legs = focusOf(timeline.legs);
+const flat = Math.cos((legs[0]!.path[0]![1] * Math.PI) / 180);
+const lines = legs.map(({ mode, path }) => ({ color: modes[mode].color, path: path.map(([lng, lat]) => [lng * flat, -lat] as const) }));
+const xs = lines.flatMap(({ path }) => path.map(([x]) => x));
+const ys = lines.flatMap(({ path }) => path.map(([, y]) => y));
+const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+const scale = 18 / Math.max(right - left, bottom - top);
+const draw = (path: (readonly [number, number])[]) => {
+  const points = path.map(([x, y]) => [(x - (left + right) / 2) * scale, (y - (top + bottom) / 2) * scale]);
+  // 1px も動かない点は省く
+  const kept = points.filter((point, i) => i === 0 || point.some((n, axis) => Math.round(n) !== Math.round(points[i - 1]![axis]!)));
+  return `M${kept.map((point) => point.map((n) => n.toFixed(1)).join(' ')).join('L')}`;
+};
+---
+
+<timeline-share class="flex-none">
+  <a class="flex items-center gap-2 p-2 pointer-coarse:p-3 rounded-lg bg-[var(--hover)] hover:brightness-97 active:brightness-94 text-xl text-[var(--ink)] no-underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--focus)]" href={`/blog/${slug}/timeline.geojson`} download={`${slug}.geojson`} aria-label="行程データを書き出す" title="行程データを書き出す">
+    <svg width="1em" height="1em" viewBox="-12 -12 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {lines.map(({ color, path }) => <path d={draw(path)} stroke={color} />)}
+    </svg>
+    <span class="i-mdi:export-variant" aria-hidden="true" />
+  </a>
+</timeline-share>
+
+<script>
+  class TimelineShare extends HTMLElement {
+    connectedCallback() {
+      const link = this.querySelector('a')!;
+      // .geojson は共有できる種類に入っていないので、同じ中身を .txt で渡す
+      const fileOf = (body: BlobPart) => new File([body], `${link.download}.txt`, { type: 'text/plain' });
+      // 共有できないブラウザーでは、ふつうのリンクのまま保存する
+      if (!navigator.canShare?.({ files: [fileOf('')] })) return;
+      const share = async (event: Event) => {
+        event.preventDefault();
+        try {
+          const response = await fetch(link.href);
+          await navigator.share({ files: [fileOf(await response.blob())] });
+        } catch (error) {
+          // 自分で閉じたときは何もしない。共有を断られたら、ふつうのリンクに戻して保存する
+          if ((error as Error).name === 'AbortError') return;
+          link.removeEventListener('click', share);
+          link.click();
+        }
+      };
+      link.addEventListener('click', share);
+    }
+  }
+  customElements.define('timeline-share', TimelineShare);
+</script>

@@ -5,6 +5,7 @@ import type { Leg, Position } from '../data';
 import { modes } from '../modes';
 import { placePhotos } from './photos';
 import { element, overlap, pointsAlong, type Box, type LiveData } from './shared';
+import { focusOf } from '../focus';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -45,26 +46,12 @@ const paddingOf = (box: HTMLElement) => {
   const tools = box.querySelector<HTMLElement>('.tools')!;
   const credit = box.querySelector<HTMLElement>('.credit')!;
   const top = tools.offsetTop + tools.offsetWidth;
-  const side = top + tools.offsetTop;
+  // 地名は点の真ん中から左右へはみ出すので、その分も空ける
+  const side = top + tools.offsetTop + tools.offsetWidth / 2;
   return { top, bottom: top + credit.offsetHeight, left: side, right: side };
 };
 
 const boundsOf = (legs: Leg[]): maplibregl.LngLatBoundsLike => legs.flatMap(({ path }) => path).reduce((bounds, point) => bounds.extend(point), new maplibregl.LngLatBounds());
-/**
- * 最初に見せる区間。飛行機に合わせると現地の動きが点になるので、飛行機の日は、
- * 飛行機で区切った地上の移動のうち、一番長い時間動いた所に合わせる
- */
-function focusOf(legs: Leg[]): Leg[] {
-  if (legs.every(({ mode }) => mode !== 'plane')) return legs;
-  const groups: Leg[][] = [[]];
-  for (const leg of legs) {
-    if (leg.mode === 'plane') groups.push([]);
-    else groups.at(-1)!.push(leg);
-  }
-  const moving = (group: Leg[]) => group.reduce((sum, { start, end }) => sum + Date.parse(end) - Date.parse(start), 0);
-  const longest = groups.reduce((a, b) => (moving(b) > moving(a) ? b : a));
-  return longest.length ? longest : legs;
-}
 
 /** 線の長さのちょうど真ん中 */
 function middleOf(path: Position[]): Position {
@@ -199,9 +186,10 @@ function drawRoutes(map: maplibregl.Map, legs: Leg[], paper: Palette) {
   map.addLayer({ id: 'route', type: 'line', source: 'route', filter: ['!', ['get', 'plane']], layout, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } });
 }
 
-/** 地名と移動手段の印。重なったら、先に置いたほう（地名）だけを残す。端で切れるものも出さない */
+/** 地名と移動手段の印。重なったら、先に置いたほう（地名）だけを残す。端で切れるものや、別の地点の丸が載る地名も出さない */
 function placeLabels(map: maplibregl.Map, legs: Leg[], log: HTMLElement) {
   const labels: HTMLElement[] = [];
+  const dots: HTMLElement[] = [];
   const seen = new Set<string>();
   const add = (node: HTMLElement, at: Position, options: maplibregl.MarkerOptions = {}) => new maplibregl.Marker({ element: node, ...options }).setLngLat(at).addTo(map);
 
@@ -210,7 +198,9 @@ function placeLabels(map: maplibregl.Map, legs: Leg[], log: HTMLElement) {
     for (const [name, at, other] of [[from, start, end], [to, end, start]] as const) {
       if (seen.has(name)) continue;
       seen.add(name);
-      add(element('div', { className: 'dot' }), at);
+      const dot = element('div', { className: 'dot' });
+      add(dot, at);
+      dots.push(dot);
       // 線の来ない側に書く
       const above = at[1] >= other[1];
       const label = element('div', { className: 'name', textContent: name });
@@ -228,13 +218,20 @@ function placeLabels(map: maplibregl.Map, legs: Leg[], log: HTMLElement) {
   }
 
   const thin = () => {
+    const boxOf = (node: HTMLElement): Box => {
+      const { left, top, right, bottom } = node.getBoundingClientRect();
+      return [left, top, right, bottom];
+    };
     const kept: Box[] = [];
+    // 端がかすっただけなら読めるので、丸の中心で見る
+    const centers = dots.map(boxOf).map(([left, top, right, bottom]) => [(left + right) / 2, (top + bottom) / 2] as const);
     const frame = map.getContainer().getBoundingClientRect();
     for (const label of labels) {
-      const { left, top, right, bottom } = label.getBoundingClientRect();
-      const hidden = left < frame.left || right > frame.right || kept.some((other) => overlap([left, top, right, bottom], other) > 0);
+      const box = boxOf(label);
+      const hidden = box[0] < frame.left || box[2] > frame.right || kept.some((other) => overlap(box, other) > 0)
+        || centers.some(([x, y]) => x > box[0] && x < box[2] && y > box[1] && y < box[3]);
       label.style.visibility = hidden ? 'hidden' : '';
-      if (!hidden) kept.push([left, top, right, bottom]);
+      if (!hidden) kept.push(box);
     }
   };
   map.on('move', thin);

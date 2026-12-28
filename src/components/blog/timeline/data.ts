@@ -5,6 +5,7 @@ import { modeNames } from './modes';
 
 // 行程のデータ。記事のフォルダに置いた timeline.geojson（GeoJSON、RFC 7946）を読む。
 // 移動の1区間が LineString、写真1枚が Point。座標は GeoJSON の決まりで 経度, 緯度 の順
+/** 地名。Google マップで検索してその場所が出る、正式な名前で書く */
 const place = z.string().refine((name) => name !== '？', '地名を「？」から書き換えてください');
 /** 現地の時刻 */
 const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);

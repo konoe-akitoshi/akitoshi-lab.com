@@ -65,6 +65,7 @@ draft: true                    # 任意。本番に出さない
   - 作るのは、書く前と、文章と写真ができた後の2回。どちらも AI に「この旅のログ作って」「記事が書けたからログを仕上げて」と頼む。手順は `.claude/skills/trip-log/SKILL.md`。
   - 道具は、記録の切り出し `scripts/timeline.ts`、写真の時刻と場所 `timeline-photos.ts`、実際の道に沿った線 `timeline-route.ts`（OpenStreetMap を使う）、静止画 `timeline-map.ts`。
   - **Google の書き出しファイルは自宅も入っているのでリポジトリに置かない。** ほかの移動は短いものも全部、記録の位置のまま載せる。自宅や個人の家は、最寄りの駅で始めるか終える。写真は、撮った位置のまま地図に載る（自宅や個人の家で撮ったものは載せない）。置く所だけ変えたいときは `place` に書く。
+  - 地名は、その名前で Google マップを開くリンクになる（URL は書かない）。だから、検索してその場所が出る正式な名前で書く。右下のボタン（`TimelineShare.astro`）は、AI やほかの地図の道具に渡せる GeoJSON を端末の共有で書き出す。共有のないブラウザーでは保存になる（`note` と `via` は除く）。
   - 最初は静止画（`timeline-map.webp` と `timeline-map-narrow.webp`）だけを出し、触ろうとしたときに動く地図（MapLibre と OpenFreeMap）を読み込む。線や写真を変えたら、静止画も撮り直す。
   - 部品は `src/components/blog/timeline/`。読み込み `data.ts`、時刻の並び `itinerary.ts` / `TimelineItinerary.astro` / `TimelineRows.astro`（短い移動が続く所は1行にまとめる）、静止画と見た目 `TimelineMap.astro`、動く地図 `live/`（写真 `photos.ts`、拡大表示 `viewer.ts`）、手段の色 `modes.ts`。
 - 本文の見た目は `src/styles/article.css`。RSS は `/rss.xml`。
