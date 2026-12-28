@@ -101,7 +101,7 @@
       aria-label="年"
       onpointerdown={() => (playing = false)}
     />
-    <span class="text-2xl font-bold text-slate-900 tabular-nums w-16 text-right">{year}</span>
+    <span class="text-2xl font-bold text-text tabular-nums w-16 text-right">{year}</span>
   </div>
 
   <div class="relative">
@@ -124,7 +124,7 @@
         {#each currentEvents as e (e.title + e.date)}
           <li class="flex items-baseline gap-2 text-sm">
             <span class="text-xs text-stone-400 tabular-nums flex-shrink-0">{formatYearMonth(e.date)}</span>
-            <span class="text-slate-900">{e.title}</span>
+            <span class="text-text">{e.title}</span>
             <span class="text-xs text-stone-500 truncate">{e.sub}</span>
             <span class="text-xs text-stone-400 flex-shrink-0 ml-auto">@{e.pref}</span>
           </li>

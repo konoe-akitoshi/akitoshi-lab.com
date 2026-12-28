@@ -49,6 +49,8 @@ export default defineConfig({
       primary: colors.blue[500],
       secondary: colors.gray[500],
       accent: colors.orange[500],
+      // ヘッダーとフッターの地の色と、その上で選んだ所の色
+      bar: { DEFAULT: '#181A1B', hover: '#232425' },
     },
   },
   shortcuts: {

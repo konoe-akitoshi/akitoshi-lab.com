@@ -73,12 +73,12 @@
 
 <div>
   <div class="mb-8">
-    <h1 class="text-2xl font-bold text-slate-900 mb-2">訪問マップ</h1>
+    <h1 class="text-2xl font-bold text-text mb-2">訪問マップ</h1>
     <p class="text-sm text-stone-500">旅行・仕事での訪問記録</p>
   </div>
 
   <div class="mb-6 flex items-baseline gap-4 flex-wrap">
-    <div class="text-4xl font-bold text-slate-900 tabular-nums">
+    <div class="text-4xl font-bold text-text tabular-nums">
       {visitedCount} <span class="text-lg font-normal text-stone-400">/ 47</span>
     </div>
     <div class="flex gap-4 text-xs text-stone-500">
@@ -127,7 +127,7 @@
           class="absolute pointer-events-none bg-white border border-stone-200 shadow-sm rounded-md py-2 px-3 text-sm z-10 whitespace-nowrap"
           style="left:{tooltipX}px;top:{tooltipY}px;transform:translate(-50%,-100%)"
         >
-          <div class="font-medium text-slate-900">{name}</div>
+          <div class="font-medium text-text">{name}</div>
           {#if info}
             <div class="text-xs text-stone-500 mt-0.5">{getTypeLabel(info.type)}</div>
             {#if info.notes && info.notes.length > 0}
@@ -152,7 +152,7 @@
       </div>
       {#each sortedVisits as visit (visit.prefecture)}
         <div class="grid grid-cols-[1fr_auto_1fr] gap-x-4 items-start py-3 px-2 border-b border-stone-100 hover:bg-stone-50 transition-colors duration-150">
-          <span class="text-sm font-medium text-slate-900">{visit.prefecture}</span>
+          <span class="text-sm font-medium text-text">{visit.prefecture}</span>
           <span class="text-xs py-0.5 px-2 rounded {getTypeBadgeClass(visit.type)}">{getTypeLabel(visit.type)}</span>
           <div class="text-xs text-stone-500">
             {#if visit.notes}

@@ -4,12 +4,12 @@ import Layout from "../layouts/Layout.astro";
 
 <Layout title="404 Not Found" description="ページが見つかりません">
   <main class="min-h-screen flex flex-col items-center justify-center py-0 px-4 text-center">
-    <h1 class="text-6xl font-bold text-[#232425] mb-4 flex items-center justify-center">
+    <h1 class="text-6xl font-bold text-text mb-4 flex items-center justify-center">
       <span id="score-left" class="robot-score">4</span>
       <span id="goal" class="goal-area relative mx-2">0</span>
       <span id="score-right" class="robot-score">4</span>
     </h1>
-    <p class="text-xl text-[#6B7280] mb-6">Page not found.<br />お探しのページは見つかりませんでした。</p>
+    <p class="text-xl text-gray-500 mb-6">Page not found.<br />お探しのページは見つかりませんでした。</p>
     <div id="soccer-field" class="relative w-full max-w-md h-64 bg-green-500 rounded-xl mb-6 overflow-hidden">
       <div id="center-line" class="absolute top-0 left-1/2 w-1 h-full bg-white transform -translate-x-1/2"></div>
       <div id="center-circle" class="absolute top-1/2 left-1/2 w-20 h-20 border-2 border-white rounded-full transform -translate-x-1/2 -translate-y-1/2"></div>
@@ -48,7 +48,7 @@ import Layout from "../layouts/Layout.astro";
       <div id="goal-right" class="absolute right-0 top-1/2 w-5 h-24 bg-white transform -translate-y-1/2"></div>
     </div>
     
-    <a href="/" class="inline-block bg-[#232425] text-white rounded px-6 py-2 font-semibold hover:bg-[#313233] transition-colors duration-150 no-underline hover:no-underline focus:no-underline">Back to Home / トップページへ</a>
+    <a href="/" class="inline-block bg-bar-hover text-white rounded px-6 py-2 font-semibold hover:bg-gray-700 transition-colors duration-150 no-underline hover:no-underline focus:no-underline">Back to Home / トップページへ</a>
   </main>
 </Layout>
 
@@ -69,7 +69,7 @@ import Layout from "../layouts/Layout.astro";
   }
   
   @keyframes flash {
-    0%, 100% { color: #232425; }
+    0%, 100% { color: inherit; }
     50% { color: #FFD700; }
   }
   

@@ -110,8 +110,8 @@ const skillSet: Prize[] = [
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([year, items]) => (
         <div class="mb-6">
-          <h4 class="text-lg font-bold text-[#232425] mb-2 flex items-center">
-            <span class="i-material-symbols-calendar-month-outline mr-2 text-xl text-[#A0A0A0]" />
+          <h4 class="text-lg font-bold text-text mb-2 flex items-center">
+            <span class="i-material-symbols-calendar-month-outline mr-2 text-xl text-gray-400" />
             {year}
           </h4>
           <ul class="pl-0 list-none">
@@ -120,16 +120,16 @@ const skillSet: Prize[] = [
                 {item.url ? (
                   <a
                     href={item.url}
-                    class="flex items-center gap-3 rounded-lg transition-all duration-150 hover:bg-[#F3F4F6] focus:bg-[#E5E7EB] outline-none px-3 py-2 no-underline cursor-pointer group min-h-[48px]"
+                    class="flex items-center gap-3 rounded-lg transition-all duration-150 hover:bg-gray-100 focus:bg-gray-200 outline-none px-3 py-2 no-underline cursor-pointer group min-h-[48px]"
                     target="_self"
                     tabindex="0"
                   >
                     <span class="i-material-symbols-trophy-rounded text-[#BFAF60] text-lg flex-shrink-0 opacity-80" />
                     <div class="flex flex-col justify-center">
-                      <span class="font-semibold text-[#232425] text-base leading-tight">
+                      <span class="font-semibold text-text text-base leading-tight">
                         {item.by}
                       </span>
-                      <span class="text-[#6B7280] text-sm leading-tight">
+                      <span class="text-gray-500 text-sm leading-tight">
                         {item.name}
                       </span>
                     </div>
@@ -138,10 +138,10 @@ const skillSet: Prize[] = [
                   <div class="flex items-center gap-3 px-3 py-2 min-h-[48px]">
                     <span class="i-material-symbols-trophy-rounded text-[#BFAF60] text-lg flex-shrink-0 opacity-80" />
                     <div class="flex flex-col justify-center">
-                      <span class="font-semibold text-[#232425] text-base leading-tight">
+                      <span class="font-semibold text-text text-base leading-tight">
                         {item.by}
                       </span>
-                      <span class="text-[#6B7280] text-sm leading-tight">
+                      <span class="text-gray-500 text-sm leading-tight">
                         {item.name}
                       </span>
                     </div>
