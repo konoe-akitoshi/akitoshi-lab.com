@@ -18,7 +18,7 @@ const { page } = Astro.props;
   canonicalUrl={new URL(Astro.url.pathname, Astro.site).href}
   useMainWrapper={false}
 >
-  <main class="max-w-3xl mx-auto px-5 pt-5 sm:pt-10 pb-24">
+  <main class="max-w-3xl mx-auto p-5 sm:pt-10 pb-24">
     <h1 class="text-3xl mb-6">Blog</h1>
     <CategoryNav />
     <PostList page={page} />
