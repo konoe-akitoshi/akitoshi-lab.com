@@ -64,7 +64,7 @@ const showToc = tocHeadings.length > 1;
 
     {showToc && (
       <aside class="hidden lg:block">
-        <nav class="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto" aria-label="目次">
+        <nav class="sticky top-$below-header max-h-[calc(100vh-var(--below-header)-2rem)] overflow-y-auto" aria-label="目次">
           <p class="m-0 mb-2 text-sm font-medium leading-7">目次</p>
           <Toc headings={tocHeadings} />
         </nav>

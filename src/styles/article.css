@@ -24,7 +24,7 @@
 
 /* 固定ヘッダーに見出しが隠れないようにする */
 .article-body :is(h2, h3, h4, h5, h6, [id]) {
-  scroll-margin-top: 6rem;
+  scroll-margin-top: var(--below-header);
 }
 
 .article-body :is(h2, h3, h4, h5, h6) {

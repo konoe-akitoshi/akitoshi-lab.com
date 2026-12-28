@@ -13,7 +13,7 @@ const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
 ---
 
 <!-- 高さは時刻の並びにそろえる。画面より長い日だけ画面の高さで止め、読み進めても付いてくる（目次と同じ位置） -->
-<div class="map relative h-75 rounded-md overflow-hidden sm:sticky sm:top-24 sm:self-stretch sm:h-auto sm:min-h-85 sm:max-h-[calc(100svh-8rem)]" data-map>
+<div class="map relative h-75 rounded-md overflow-hidden sm:sticky sm:top-$below-header sm:self-stretch sm:h-auto sm:min-h-85 sm:max-h-[calc(100svh-var(--below-header)-2rem)]" data-map>
   {still && (
     <picture>
       <source media="(width < 40rem)" srcset={still.narrow.src} width={still.narrow.width} height={still.narrow.height} />

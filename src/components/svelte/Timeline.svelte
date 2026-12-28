@@ -332,7 +332,7 @@
   }
 
   .year-header {
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--below-header);
     border-radius: 8px;
   }
   :global(.year-header.year-flash) {

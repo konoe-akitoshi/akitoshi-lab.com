@@ -26,6 +26,17 @@ export default defineConfig({
       },
     }),
   ],
+  preflights: [
+    {
+      // ヘッダーの高さと、その下に少し空けて止める位置。目次、旅の地図、見出しへの移動はこれを使う
+      getCSS: () => `
+        :root { --header-height: 4.875rem; --below-header: calc(var(--header-height) + 1.25rem); }
+        @media (min-width: 64rem) {
+          :root { --header-height: 4rem; --below-header: calc(var(--header-height) + 2rem); }
+        }
+      `,
+    },
+  ],
   theme: {
     // presetWind4 の既定に、日本語の Noto Sans JP を加えたもの（等幅は既定のまま）
     font: {
