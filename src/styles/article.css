@@ -95,6 +95,11 @@
   border-radius: 6px;
 }
 
+/* 引用の中の写真1枚は、添え物として小さく出す。押せば大きく開く */
+.article-body blockquote p > img:only-child {
+  width: 15rem;
+}
+
 /* 空行を挟まず続けて書いた画像は、横に並べる */
 .article-body p:has(> img + img) {
   display: grid;
