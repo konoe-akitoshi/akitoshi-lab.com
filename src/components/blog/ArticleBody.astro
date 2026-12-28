@@ -1,0 +1,100 @@
+---
+// 記事の本文。写真を押すと大きく開く。
+// 指で拡大する、横に送る、下へ払って閉じる操作は PhotoSwipe に任せ、写真に触れるまで読み込まない。
+// JavaScript がなければ、ふつうの写真のまま
+import 'photoswipe/style.css';
+import '../../styles/article.css';
+---
+
+<article-body class="article-body block"><slot /></article-body>
+
+<script>
+  import type PhotoSwipe from 'photoswipe';
+
+  // TypeScript の型にまだない（スマホの「戻る」と Esc を受け取る標準の API）
+  declare const CloseWatcher: { new (): EventTarget & { destroy(): void } };
+
+  const load = () => import('photoswipe');
+
+  // ページを移っても（ClientRouter）その都度動くよう、カスタム要素にする
+  class ArticleBody extends HTMLElement {
+    #photos: HTMLImageElement[] = [];
+    #opened?: PhotoSwipe;
+
+    connectedCallback() {
+      // リンクにした写真と、埋め込みカードの画像は p の直下にないので入らない
+      this.#photos = [...this.querySelectorAll<HTMLImageElement>('p > img')];
+      this.#photos.forEach((photo, index) => {
+        photo.tabIndex = 0;
+        photo.role = 'button';
+        photo.ariaHasPopup = 'dialog';
+        photo.addEventListener('pointerenter', load, { once: true });
+        photo.addEventListener('click', () => this.#open(index));
+        photo.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          this.#open(index);
+        });
+      });
+    }
+
+    disconnectedCallback() {
+      this.#opened?.destroy();
+    }
+
+    async #open(index: number) {
+      const { default: PhotoSwipe } = await load();
+      if (this.#opened || !this.isConnected) return;
+
+      const viewer = new PhotoSwipe({
+        index,
+        // 本文に出ている画像を先に見せ、拡大した大きさに合う版へ替える
+        dataSource: this.#photos.map((photo) => ({
+          element: photo,
+          msrc: photo.currentSrc,
+          src: photo.src,
+          srcset: photo.srcset,
+          alt: photo.alt,
+          width: Number(photo.getAttribute('width')),
+          height: Number(photo.getAttribute('height')),
+        })),
+        // 見たらすぐ本文に戻れるよう、どこを触っても閉じる。拡大は、2本の指か2度押し
+        tapAction: 'close',
+        zoom: false,
+        bgOpacity: 1,
+        showHideAnimationType: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'zoom',
+        closeTitle: '閉じる',
+        arrowPrevTitle: '前の写真',
+        arrowNextTitle: '次の写真',
+        errorMsg: '写真を読み込めませんでした',
+      });
+      this.#opened = viewer;
+      viewer.on('initialLayout', () => {
+        viewer.element!.ariaLabel = '写真';
+        viewer.element!.ariaModal = 'true';
+      });
+
+      // スマホの「戻る」では、前のページへ行かずに写真を閉じる（対応するブラウザだけ）
+      const back = 'CloseWatcher' in window ? new CloseWatcher() : undefined;
+      back?.addEventListener('close', () => viewer.close());
+      viewer.on('destroy', () => {
+        back?.destroy();
+        this.#opened = undefined;
+      });
+      viewer.init();
+    }
+  }
+
+  customElements.define('article-body', ArticleBody);
+</script>
+
+<style is:global>
+  .article-body img[role='button'] {
+    cursor: zoom-in;
+  }
+
+  .article-body img[role='button']:focus-visible {
+    outline: 3px solid var(--link);
+    outline-offset: 3px;
+  }
+</style>

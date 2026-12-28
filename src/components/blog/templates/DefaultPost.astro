@@ -1,12 +1,12 @@
 ---
 import type { MarkdownHeading } from 'astro';
 import { Image } from 'astro:assets';
+import ArticleBody from '../ArticleBody.astro';
 import EmbedPlayer from '../EmbedPlayer.astro';
 import PostFooter from '../PostFooter.astro';
 import PostMeta from '../PostMeta.astro';
 import Toc from '../Toc.astro';
 import type { Post } from '../../../lib/posts';
-import '../../../styles/article.css';
 import '../../../styles/embeds.css';
 
 interface Props {
@@ -56,9 +56,7 @@ const showToc = tocHeadings.length > 1;
       {/* 本文の前に置くもの（TravelPost が使う） */}
       <slot name="lead" />
 
-      <div class="article-body">
-        <slot />
-      </div>
+      <ArticleBody><slot /></ArticleBody>
       {/data-(youtube|tweet)=/.test(post.rendered?.html ?? '') && <EmbedPlayer />}
 
       <PostFooter post={post} />
