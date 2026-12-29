@@ -58,6 +58,8 @@ const MAX_SPEED: Record<Mode, number> = { walk: 12, bike: 45, bus: 120, car: 120
 const FLYING = 150;
 /** 徒歩なら、これより遅い（km/h） */
 const WALKING = 8;
+/** 自転車なら、ならした速さはこれより遅い（km/h） */
+const CYCLING = 30;
 /** 同じ列車の途中の停車とみなす時間（分） */
 const PAUSE = 15;
 /** 自宅からこの距離（km）までを、自宅とみなす */
@@ -97,13 +99,16 @@ function joinTrains(trips: Trip[]): Move[] {
   return moves;
 }
 
+/** ならした速さ（km/h） */
+const speedOf = ({ km, start, end }: Pick<Trip, 'km' | 'start' | 'end'>) => km / Math.max(minutes(start, end) / 60, 1 / 3600);
+
 /** 記録の手段が、速さとつじつまが合わなければ直す */
 function fixMode(move: Move) {
-  const speed = move.km / Math.max(minutes(move.start, move.end) / 60, 1 / 3600);
+  const speed = speedOf(move);
   if (move.mode === 'plane' && speed < FLYING) {
     move.mode = 'ship';
     move.notes.push('記録では飛行機。速さから船にした');
-  } else if (move.mode === 'walk' && speed > WALKING && speed < MAX_SPEED.bike) {
+  } else if (move.mode === 'walk' && speed > WALKING && speed < CYCLING) {
     move.mode = 'bike';
     move.notes.push('記録では徒歩。速さから自転車にした');
   }
@@ -189,6 +194,7 @@ export async function buildLog({ stays, trips, track, homes }: Records, cache: s
       !drawn && '道がつながらないので、記録の点を直線で結んだ',
       drawn?.how,
       check,
+      speedOf({ km, start, end }) > (mode === 'bike' ? CYCLING : MAX_SPEED[mode]) && `${round(km)}km を${Math.round(minutes(start, end))}分で動いたことになる。時刻か手段が違う`,
       mode === 'car' && '車か、バスか、タクシーか',
       drawn && via.length > 2 && mode !== 'train' && drawn.off > STRAY && `記録の点が、線から最大 ${drawn.off.toFixed(1)}km 離れている`,
       !to.name && `着いた場所の名前が分からない（${to.at[1]}, ${to.at[0]}）`,
