@@ -62,10 +62,11 @@ draft: true                    # 任意。本番に出さない
 - **埋め込みカード**は、前後を空けて URL だけを1行に書くと出る。書いたら `bun scripts/embeds.ts` で題名と画像を取り、`src/data/embeds.json` と `src/assets/embeds/` をコミットする（ビルド中は外へ読みに行かないので、相手のサイトが止まっても公開できる）。YouTube は押すとその場で再生し、X は荷札に本文を出し、画面に来る手前で X の公式の埋め込み（写真も出る）に替える。投稿が消えていれば荷札のまま残る。取れなかった URL と、`[文字](URL)`・文中・箇条書きの URL は、ふつうのリンクのまま。題名は `embeds.json` を直接直してよい。取り直すときは `bun scripts/embeds.ts <URL>`（`--all` で全部。直した題名も取り直される）。札の日付は、最後に中身を確かめた日。元の投稿や記事が消されたら、`embeds.json` と画像からも消す。変換は `integrations/embeds.mjs`、見た目は `src/styles/embeds.css`。
 - **共有画像（OGP）**は、ビルド時に記事ごとに作る（`/blog/<名前>/og.jpg`、実体は `src/lib/og-image.ts`）。入れるのは題名とサイト名だけで、左右の中央に揃える（左右を切り抜いて出す SNS があり、X は下の端に題名を重ねるため）。上下の位置は、題名の行数によらず固定する。`cover` がなければ白い紙面だけ、`travel` は全面の写真にする。`default` に `cover` を付けると、文字を重ねずそのまま使う。フォントは画像の中だけで使い、ページには読み込まない。タグのページ（`/blog/tags/<タグ>/og.jpg`）は、そのタグの記事の写真を最大12枚敷き詰める。写真がなければ白い紙面になる。
 - **旅のログ**は、記事のフォルダに `timeline.geojson`（標準の GeoJSON。移動の1区間が1本の線、写真1枚が1つの点）を置くと、本文の前に地図と時刻の並びで出る（`travel` テンプレートだけ。なければ何も出ない）。
-  - 作るのは、書く前と、文章と写真ができた後の2回。どちらも AI に「この旅のログ作って」「記事が書けたからログを仕上げて」と頼む。手順は `.claude/skills/trip-log/SKILL.md`。
-  - 道具は、記録の切り出し `scripts/timeline.ts`、写真の時刻と場所 `timeline-photos.ts`、実際の道に沿った線 `timeline-route.ts`（道、線路、船の航路は OpenStreetMap。飛行機はその日の航跡を adsb.lol から探し、そろっていなければ直線）、静止画 `timeline-map.ts`。
+  - 2段階で作る。1段目（地名、手段、線の補正）は `scripts/timeline.ts` だけでできる。2段目（本文や写真との突き合わせ）は、文章と写真ができてから AI に「ログを仕上げて」と頼む。手順は `.claude/skills/trip-log/SKILL.md`。
+  - 道具は、記録からログを作る `scripts/timeline.ts`、写真の時刻と場所 `timeline-photos.ts`、実際の道に沿った線 `timeline-route.ts`（道、線路、船の航路は OpenStreetMap で、船は記録のうち船らしく動いた点に合わせてずらす。飛行機はその日の航跡を adsb.lol から探し、そろっていなければ最近の同じ区間の便の航跡を借りる）、静止画 `timeline-map.ts`。
   - **Google の書き出しファイルは自宅も入っているのでリポジトリに置かない。** ほかの移動は短いものも全部、記録の位置のまま載せる。自宅や個人の家は、最寄りの駅で始めるか終える。写真は、撮った位置のまま地図に載る（自宅や個人の家で撮ったものは載せない）。置く所だけ変えたいときは `place` に書く。
   - 地名は、その名前で Google マップを開くリンクになる（URL は書かない）。だから、検索してその場所が出る正式な名前で書く。右下のボタン（`TimelineShare.astro`）は、AI やほかの地図の道具に渡せる GeoJSON を端末の共有で書き出す。共有のないブラウザーでは保存になる（`note` と `via` は除く）。
+  - 補正の部品は `scripts/trip-log/`。サイトのことを知らないので、フォルダごと写せばほかでも使える。使い方はその中の `README.md`。
   - 最初は静止画（`timeline-map.webp` と `timeline-map-narrow.webp`）だけを出し、触ろうとしたときに動く地図（MapLibre と OpenFreeMap）を読み込む。線や写真を変えたら、静止画も撮り直す。
   - 部品は `src/components/blog/timeline/`。読み込み `data.ts`、時刻の並び `itinerary.ts` / `TimelineItinerary.astro` / `TimelineRows.astro`（旅を1本の線にし、日付は線の途中に置く。その旅の中で小さな移動が続く所は1行に畳む）、静止画と見た目 `TimelineMap.astro`、動く地図 `live/`（写真 `photos.ts`、拡大表示 `viewer.ts`）、手段の色 `modes.ts`。
 - 本文の見た目は `src/styles/article.css`。RSS は `/rss.xml`。

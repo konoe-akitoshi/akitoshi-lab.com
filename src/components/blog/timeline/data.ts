@@ -18,14 +18,20 @@ const legFeature = z.object({
     to: place,
     start: localTime,
     end: localTime,
+    /** 出発と到着の時差。書いていなければ、どちらも日本 */
+    zones: z.tuple([z.string(), z.string()]).optional(),
+    /** 着いた場所の、ほかの候補。scripts/timeline.ts が、決め手の弱いときに書く。確かめたら消す */
+    candidates: z.array(z.string()).optional(),
     mode: z.enum(modeNames),
     km: z.number(),
     /** 飛行機の便名（無線の呼び出し名。JL585 便なら JAL585）。scripts/timeline-route.ts が、合う便を見つけると書く */
     flight: z.string().optional(),
+    /** その日の航跡がそろわず、別の日の便の航跡を借りて線を引いたときの、その便。scripts/timeline-route.ts が書く */
+    borrowed: z.strictObject({ flight: z.string(), date: z.string() }).optional(),
     /** 通った所。線（geometry）は、ここから scripts/timeline-route.ts で引く */
     via: z.array(position).min(2).optional(),
-    /** 自宅にかかる区間に scripts/timeline.ts が付ける印。残したまま公開しないよう、ここで止める */
-    home: z.undefined({ error: '自宅にかかる区間です。最寄りの駅から始まる（終わる）形に直して、home を消してください' }).optional(),
+    /** 船の上のスマホの記録（時刻, 経度, 緯度）。外れた点も残してあり、scripts/timeline-route.ts が選んで使う */
+    track: z.array(z.tuple([localTime, z.number(), z.number()])).optional(),
     /** 直した理由など、作る側の覚え書き。画面には出さない */
     note: z.string().optional(),
   }),
@@ -47,7 +53,7 @@ const photoFeature = z.object({
   geometry: z.object({ type: z.literal('Point'), coordinates: position }),
 });
 export type Position = z.infer<typeof position>;
-export type Leg = Omit<z.infer<typeof legFeature>['properties'], 'via' | 'note' | 'home'> & { path: Position[] };
+export type Leg = Omit<z.infer<typeof legFeature>['properties'], 'via' | 'track' | 'note' | 'zones' | 'candidates'> & { path: Position[] };
 export interface Photo {
   image: ImageMetadata;
   /** 本文に書いた説明 */
@@ -96,7 +102,7 @@ export async function getTimeline(post: Post): Promise<TimelineData | undefined>
       if (!alt || !image) throw fail(`写真「${photo}」が本文にないか、説明がありません`);
       photos.push({ image: await image(), alt, time, cover, at: moved ?? geometry.coordinates });
     } else {
-      const { properties: { via: _via, note: _note, home: _home, ...leg }, geometry } = check(legFeature, feature, i);
+      const { properties: { via: _via, track: _track, note: _note, zones: _zones, candidates: _candidates, ...leg }, geometry } = check(legFeature, feature, i);
       legs.push({ ...leg, path: geometry.coordinates });
     }
   }
