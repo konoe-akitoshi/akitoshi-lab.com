@@ -1,23 +1,24 @@
 ---
 import type { TimelineData } from './data';
-import { buildDays } from './itinerary';
+import { buildRows } from './itinerary';
 import Rows from './TimelineRows.astro';
 
 // 時刻の並び。移動を押すと、地図がその区間に寄る（動きは live/）
 interface Props {
   timeline: TimelineData;
 }
-
-const days = buildDays(Astro.props.timeline);
 ---
 
-<ol class="m-0 p-0 list-none">
-  {days.map((day) => (
-    <li class="mt-6 first:mt-0">
-      {days.length > 1 && <p class="m-0 mb-2 text-sm font-medium"><time datetime={day.date}>{day.label}</time></p>}
-      <ol class="m-0 p-0 list-none">
-        <Rows rows={day.rows} />
-      </ol>
-    </li>
-  ))}
+<ol class="itinerary m-0 p-0 list-none">
+  <Rows rows={buildRows(Astro.props.timeline)} />
 </ol>
+
+<style>
+  .itinerary {
+    /* 時刻の列、線の列、かかった時間の列、止まった所と止まった所の間 */
+    --time: 4.75rem;
+    --rail: 1.375rem;
+    --duration: 3.875rem;
+    --pitch: 2.5rem;
+  }
+</style>

@@ -17,7 +17,7 @@ const timeline = await getTimeline(post);
 
 {timeline && (
   <trip-log class="block mb-12" role="region" aria-label="旅のログ" data-timeline={`/blog/${post.id}/timeline.json`}>
-    <div class="grid gap-x-6 gap-y-5 items-center sm:grid-cols-[minmax(0,1fr)_16.5rem]">
+    <div class="grid gap-x-6 gap-y-5 items-center sm:grid-cols-[minmax(0,1fr)_18rem]">
       <TimelineMap timeline={timeline} />
       <TimelineItinerary timeline={timeline} />
     </div>

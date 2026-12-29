@@ -209,7 +209,7 @@ function placeLabels(map: maplibregl.Map, legs: Leg[], log: HTMLElement) {
     }
   }
   for (const { mode, path } of legs) {
-    const badge = log.querySelector<HTMLElement>(`[data-badge="${mode}"]`)!.cloneNode(true) as HTMLElement;
+    const badge = element('div', { className: 'badge' }, log.querySelector(`[data-icon="${mode}"]`)!.cloneNode());
     badge.style.setProperty('--mode', modes[mode].color);
     // 地図の印は、置く側が位置を決める
     const marker = element('div', {}, badge);
