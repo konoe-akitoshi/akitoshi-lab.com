@@ -20,6 +20,8 @@ const legFeature = z.object({
     end: localTime,
     mode: z.enum(modeNames),
     km: z.number(),
+    /** 飛行機の便名（無線の呼び出し名。JL585 便なら JAL585）。scripts/timeline-route.ts が、合う便を見つけると書く */
+    flight: z.string().optional(),
     /** 通った所。線（geometry）は、ここから scripts/timeline-route.ts で引く */
     via: z.array(position).min(2).optional(),
     /** 自宅にかかる区間に scripts/timeline.ts が付ける印。残したまま公開しないよう、ここで止める */

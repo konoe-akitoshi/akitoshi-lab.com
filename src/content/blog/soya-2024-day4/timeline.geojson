@@ -5,7 +5,7 @@
 {"type":"Feature","properties":{"from":"稚内空港","to":"新千歳空港","start":"2025-01-01T11:59","end":"2025-01-01T13:12","mode":"plane","km":301,
   "via":[[141.79736,45.39967],[141.67738,42.7908]]},
   "geometry":{"type":"LineString","coordinates":[[141.79736,45.39967],[141.67738,42.7908]]}},
-{"type":"Feature","properties":{"from":"新千歳空港","to":"伊丹空港","start":"2025-01-01T16:19","end":"2025-01-01T18:34","mode":"plane","km":1051,
+{"type":"Feature","properties":{"from":"新千歳空港","to":"伊丹空港","start":"2025-01-01T16:19","end":"2025-01-01T18:34","mode":"plane","km":1051,"flight":"ANA778","note":"便名は荷物札の写真（torn-bag.jpg）から。航跡は途中の15分しか残っていないので使わない",
   "via":[[141.68208,42.7871],[135.44113,34.78883]]},
   "geometry":{"type":"LineString","coordinates":[[141.68208,42.7871],[135.44113,34.78883]]}},
 {"type":"Feature","properties":{"from":"伊丹空港","to":"京都駅","start":"2025-01-01T18:49","end":"2025-01-01T19:36","mode":"bus","km":39,"note":"記録は車。実際はバス",

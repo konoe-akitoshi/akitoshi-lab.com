@@ -1,12 +1,18 @@
-// 旅のログの線を、実際の道と線路に沿って引き直す。
+// 旅のログの線を、実際の道、線路、航路、飛行機の航跡に沿って引き直す。
 //
 //   bun scripts/timeline-route.ts <記事のフォルダ名> [区間の番号（0から）...]
 //
 // timeline.geojson の各区間の via（通った所。最初が出発地、最後が到着地）を順に通る道を、OpenStreetMap から選び、
 // geometry に書く。via がなければ、今の geometry を via として残してから引く。道筋を直したいときは via だけを直す。
+//
+// 飛行機は、その日のその便の航跡を探す（lib/flight.ts）。見つけた便名は flight に書く。便名が分かっているときは、
+// 先に flight を書いておくと、その便だけを探す。記録が途切れている便は、航跡を使わない。船は、その日の航跡を無料で公開している所が
+// 見つかっていないので、OpenStreetMap の定期航路を、船から撮った写真の位置に合わせて使う。どちらも、なければ via を直線で結ぶ。
+//
 // 結果の「ずれ」が大きいか、「道なり」と記録の距離が大きく違うときは、via が間違っているか、記録が抜けている。
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { findFlight } from './lib/flight';
 import { distance, format, toSegment, type Position } from './lib/timeline';
 import { modeNames, type Mode } from '../src/components/blog/timeline/modes';
 
@@ -21,7 +27,7 @@ const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.pr
 const roads = (names: string) => `way[highway~"^(${names})$"]`;
 const driving = roads('motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|tertiary');
 const cycling = roads('trunk|primary|secondary|tertiary|unclassified|residential|cycleway');
-/** 手段ごとに使う道。ここにない手段（飛行機、船）は via を直線で結ぶ */
+/** 手段ごとに使う道。飛行機は道ではなく、その日の航跡を探す */
 const WAYS: Partial<Record<Mode, string>> = {
   walk: roads('trunk|primary|secondary|tertiary|unclassified|residential|cycleway|footway|pedestrian|path|steps|track'),
   bike: cycling,
@@ -29,7 +35,10 @@ const WAYS: Partial<Record<Mode, string>> = {
   car: driving,
   taxi: driving,
   train: 'way[railway~"^(rail|subway|light_rail|tram|narrow_gauge)$"]',
+  ship: 'way[route=ferry]',
 };
+/** 航路の端がこれより港から離れていたら、別の港の航路とみなす（km） */
+const PORT = 3;
 /** 出発地と到着地のまわりだけで使う、駅前や空港の構内の道 */
 const PREMISES = 'service|footway|pedestrian';
 const PREMISES_RADIUS = 900;
@@ -70,7 +79,7 @@ async function fetchWays(mode: Mode, via: Position[]): Promise<Way[]> {
   const [lngs, lats] = [via.map((p) => p[0]), via.map((p) => p[1])];
   const margin = 0.03;
   const box = [Math.min(...lats) - margin, Math.min(...lngs) - margin, Math.max(...lats) + margin, Math.max(...lngs) + margin].map((n) => n.toFixed(2));
-  const around = mode === 'train' ? [] : [via[0]!, via.at(-1)!].map(([lng, lat]) => `${roads(PREMISES)}[access!=private](around:${PREMISES_RADIUS},${lat},${lng});`);
+  const around = mode === 'train' || mode === 'ship' ? [] : [via[0]!, via.at(-1)!].map(([lng, lat]) => `${roads(PREMISES)}[access!=private](around:${PREMISES_RADIUS},${lat},${lng});`);
   const query = `[out:json][timeout:60];(${WAYS[mode]}(${box});${around.join('')});out body geom;`;
   const file = `${CACHE}/${createHash('sha1').update(query).digest('hex')}.json`;
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')).elements;
@@ -175,9 +184,13 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
     group.forEach((member) => seen.add(member));
     groups.push(group);
   }
-  groups.sort((a, b) => b.size - a.size);
+  /** 出発地と到着地のうち、遠いほうまでの距離 */
+  const reach = (group: Set<number>) => Math.max(...[via[0]!, via.at(-1)!].map((p) => [...group].reduce((least, node) => Math.min(least, distance(at.get(node)!, p)), Infinity)));
+  // 航路は1本ずつ離れているので、両方の港に届くものを選ぶ
+  if (mode === 'ship') groups.sort((a, b) => reach(a) - reach(b));
+  else groups.sort((a, b) => b.size - a.size);
   const network = groups[0];
-  if (!network) return undefined;
+  if (!network || (mode === 'ship' && reach(network) > PORT)) return undefined;
   if (mode === 'train') {
     for (const group of groups.slice(1).filter(({ size }) => size > 100)) {
       let gap: { length: number; from: number; to: number } | undefined;
@@ -230,6 +243,53 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
   return undefined;
 }
 
+/** 航路を、その日に本当にいた場所（船から撮った写真の位置）を通るようにずらす。間のずれは、なだらかにつなぐ */
+function through(route: Position[], fixes: Position[]): Position[] {
+  const along = [0];
+  for (let i = 1; i < route.length; i++) along.push(along[i - 1]! + distance(route[i - 1]!, route[i]!));
+  const pins = [{ at: 0, shift: [0, 0] }];
+  for (const fix of fixes) {
+    const i = route.reduce((best, p, j) => (distance(p, fix) < distance(route[best]!, fix) ? j : best), 0);
+    // 船は戻らないので、前の写真より手前になる点は測位のずれとみなす
+    if (along[i]! > pins.at(-1)!.at && i < route.length - 1) pins.push({ at: along[i]!, shift: [fix[0] - route[i]![0], fix[1] - route[i]![1]] });
+  }
+  pins.push({ at: along.at(-1)!, shift: [0, 0] });
+  return route.map((p, i) => {
+    const next = Math.max(1, pins.findIndex(({ at }) => at >= along[i]!));
+    const [a, b] = [pins[next - 1]!, pins[next]!];
+    const t = (along[i]! - a.at) / (b.at - a.at || 1);
+    return [p[0] + a.shift[0]! + (b.shift[0]! - a.shift[0]!) * t, p[1] + a.shift[1]! + (b.shift[1]! - a.shift[1]!) * t];
+  });
+}
+
+/** 1区間の線。元にしたものの説明も返す */
+async function draw(mode: Mode, via: Position[], properties: any): Promise<{ route?: Position[]; how: string }> {
+  const ends: [Position, Position] = [via[0]!, via.at(-1)!];
+  if (mode === 'plane') {
+    const { start, end, flight } = properties;
+    const found = await findFlight({ from: ends[0], to: ends[1], start, end, flight, cache: CACHE });
+    if (!found) return { route: via, how: `${flight ?? '合う便'}の記録がないので、via を直線で結んだ` };
+    properties.flight = found.flight;
+    const others = found.others.length ? `。次に近い便: ${found.others.slice(0, 3).join('、')}` : '';
+    const part = `${Math.round(found.coverage * 100)}%`;
+    return found.path
+      ? { route: found.path, how: `${found.flight} のその日の航跡（${part}）${others}` }
+      : { route: via, how: `${found.flight} の記録が途切れているので（${part}）、via を直線で結んだ${others}` };
+  }
+  if (mode === 'ship') {
+    // via の途中は手で補った点のこともあるので、港だけを使う
+    const route = findRoute(await fetchWays(mode, via), mode, ends);
+    const { start, end } = properties;
+    // place で置き直した写真は、測位が飛んでいることがあるので使わない
+    const fixes: Position[] = features
+      .filter(({ properties: { photo, time, place } }: any) => photo && !place && time > start && time < end)
+      .sort((a: any, b: any) => a.properties.time.localeCompare(b.properties.time))
+      .map(({ geometry }: any) => geometry.coordinates);
+    return route ? { route: [ends[0], ...through(route, fixes), ends[1]], how: `定期航路（船から撮った写真 ${fixes.length}枚の位置に合わせた）` } : { route: via, how: '定期航路がないので、via を直線で結んだ' };
+  }
+  return { route: findRoute(await fetchWays(mode, via), mode, via), how: '' };
+}
+
 const [slug, ...only] = process.argv.slice(2);
 if (!slug) {
   console.error('usage: bun scripts/timeline-route.ts <記事のフォルダ名> [区間の番号...]');
@@ -246,17 +306,18 @@ for (const [i, { properties, geometry }] of legs.entries()) {
   if (!modeNames.includes(mode)) throw new Error(`${i}番目の区間の mode「${mode}」は使えません（${modeNames.join(' / ')}）`);
   const via: Position[] = (properties.via ??= geometry.coordinates);
   const name = `${i} ${mode} ${properties.from}→${properties.to}`;
-  const route = WAYS[mode] ? findRoute(await fetchWays(mode, via), mode, via) : via;
+  const { route, how } = await draw(mode, via, properties);
   if (!route) {
     failed = true;
     console.error(`${name}: 道がつながりません。via を直してください（線は前のまま）`);
     continue;
   }
-  geometry.coordinates = thin(route).map((p) => p.map((n) => Number(n.toFixed(5))));
+  // 飛行機と船は長く、細かい揺れは見えないので、点を多めに減らす
+  geometry.coordinates = thin(route, mode === 'plane' || mode === 'ship' ? 0.05 : undefined).map((p) => p.map((n) => Number(n.toFixed(5))));
   const length = lengthOf(route);
   properties.km ??= Number(length.toFixed(length < 1 ? 2 : length < 10 ? 1 : 0));
   const worst = Math.max(...via.map((p) => toLine(p, route)));
-  console.log(`${name}: 記録 ${properties.km}km / 道なり ${length.toFixed(1)}km / 直線 ${distance(via[0]!, via.at(-1)!).toFixed(1)}km / via との最大のずれ ${worst.toFixed(2)}km / ${geometry.coordinates.length}点`);
+  console.log(`${name}: 記録 ${properties.km}km / 道なり ${length.toFixed(1)}km / 直線 ${distance(via[0]!, via.at(-1)!).toFixed(1)}km / via との最大のずれ ${worst.toFixed(2)}km / ${geometry.coordinates.length}点${how && ` / ${how}`}`);
 }
 writeFileSync(file, format(features));
 if (failed) process.exit(1);
