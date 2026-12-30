@@ -4,7 +4,7 @@ export type Point = [x: number, y: number];
 export type Box = [a: Point, b: Point];
 
 export const overlaps = ([a, b]: Box, [c, d]: Box) =>
-  ([0, 1] as const).every((axis) => Math.max(a[axis], b[axis]) >= Math.min(c[axis], d[axis]) && Math.max(c[axis], d[axis]) >= Math.min(a[axis], b[axis]));
+  Math.max(a[0], b[0]) >= Math.min(c[0], d[0]) && Math.max(c[0], d[0]) >= Math.min(a[0], b[0]) && Math.max(a[1], b[1]) >= Math.min(c[1], d[1]) && Math.max(c[1], d[1]) >= Math.min(a[1], b[1]);
 
 export class Grid<T> {
   #size: number;
@@ -17,22 +17,32 @@ export class Grid<T> {
   #key(x: number, y: number) {
     return x * 2 ** 26 + y;
   }
-  *#keys([a, b]: Box) {
+  /** 四角がかかるマスを順に見る。visit が true を返したら、そこでやめる */
+  #each([a, b]: Box, visit: (key: number) => boolean | void) {
     const cell = (n: number) => Math.floor(n / this.#size);
-    const [left, right, top, bottom] = [cell(Math.min(a[0], b[0])), cell(Math.max(a[0], b[0])), cell(Math.min(a[1], b[1])), cell(Math.max(a[1], b[1]))];
-    for (let x = left; x <= right; x++) for (let y = top; y <= bottom; y++) yield this.#key(x, y);
+    const [right, bottom] = [cell(Math.max(a[0], b[0])), cell(Math.max(a[1], b[1]))];
+    for (let x = cell(Math.min(a[0], b[0])); x <= right; x++) for (let y = cell(Math.min(a[1], b[1])); y <= bottom; y++) if (visit(this.#key(x, y))) return;
   }
   add(box: Box, item: T) {
-    for (const key of this.#keys(box)) {
+    this.#each(box, (key) => {
       const cell = this.#cells.get(key);
       if (cell) cell.push({ box, item });
       else this.#cells.set(key, [{ box, item }]);
-    }
+    });
   }
   /** 四角に重なるもの */
   within(box: Box): Set<T> {
     const found = new Set<T>();
-    for (const key of this.#keys(box)) for (const { box: other, item } of this.#cells.get(key) ?? []) if (overlaps(box, other)) found.add(item);
+    this.#each(box, (key) => {
+      const cell = this.#cells.get(key);
+      if (cell) for (const { box: other, item } of cell) if (overlaps(box, other)) found.add(item);
+    });
+    return found;
+  }
+  /** 四角に重なるものがあるか */
+  touches(box: Box): boolean {
+    let found = false;
+    this.#each(box, (key) => (found = this.#cells.get(key)?.some(({ box: other }) => overlaps(box, other)) ?? false));
     return found;
   }
   /** 点から margin までの四角に重なるもの */

@@ -1,5 +1,5 @@
 // Google マップのタイムラインの書き出しを読む。形の違いはここで吸収し、ほかの部品は Google のことを知らない
-import type { Mode, Position } from './geo';
+import { later, type Mode, type Position } from './geo';
 import type { Records, Trip } from './trip';
 
 const MODES: Record<string, Mode> = {
@@ -14,11 +14,6 @@ const position = (text: string): Position => {
 /** 秒より細かい所を落とす。時差は残す */
 const tidy = (time: string) => time.replace(/\.\d+/, '');
 
-/** 分を足す。時差は、渡さなければ元のまま */
-const later = (time: string, by: number, zone = time.match(/(Z|[+-]\d{2}:\d{2})$/)?.[0] ?? 'Z') => {
-  const shift = zone === 'Z' ? 0 : (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4)));
-  return new Date(Date.parse(time) + (by + shift) * 60_000).toISOString().slice(0, 19) + zone;
-};
 /** iPhone の書き出しは並びも名前も違うので、Android の形にそろえる */
 const fromIPhone = ({ startTime, endTime, visit, activity, timelinePath }: any) => ({
   startTime,

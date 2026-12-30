@@ -1,5 +1,5 @@
 // 移動の境目の場所に、名前を付ける。OpenStreetMap の、まわりの駅、空港、港、バス停、店、施設から選ぶ
-import { NEARBY, TERMINAL_RADIUS, type Atlas, type Spot } from './atlas';
+import { AREAS, away, NEARBY, TERMINALS, TERMINAL_RADIUS, type Atlas, type Spot } from './atlas';
 import { distance, type Mode, type Position } from './geo';
 
 export interface Stop {
@@ -17,15 +17,12 @@ export interface Place {
   at: Position;
   /** 決め手が弱いときの、ほかの候補。空なら自信がある */
   others: string[];
+  /** 場所の名前がなく、地区の名前で代えた */
+  area?: boolean;
 }
 
-/** 乗り物ごとの乗り場。上にあるものほど優先する。exact なら、いた位置でなく乗り場の位置を使う */
-const TERMINALS: { mode: Mode; exact: boolean; is: (tags: Record<string, string>) => boolean }[] = [
-  { mode: 'plane', exact: false, is: (tags) => tags.aeroway === 'aerodrome' },
-  { mode: 'ship', exact: false, is: (tags) => tags.amenity === 'ferry_terminal' },
-  { mode: 'train', exact: true, is: (tags) => /^(station|halt)$/.test(tags.railway ?? '') },
-  { mode: 'bus', exact: true, is: (tags) => tags.highway === 'bus_stop' },
-];
+/** 上にある乗り場ほど優先する。exact なら、いた位置でなく乗り場の位置を使う */
+const ORDER: { mode: Mode; exact: boolean }[] = [{ mode: 'plane', exact: false }, { mode: 'ship', exact: false }, { mode: 'train', exact: true }, { mode: 'bus', exact: true }];
 /** 場所の名前としては使わないもの */
 const NOISE = /^(parking|bicycle_parking|parking_entrance|parking_space|bench|toilets|vending_machine|atm|post_box|recycling|artwork|information|tree|taxi|coastline|charging_station|telephone|shelter)$/;
 /** この距離（km）より近ければ、もう名前の決まった場所と同じとみなす */
@@ -47,18 +44,17 @@ const kindOf = (tags: Record<string, string>) => tags.amenity ?? tags.shop ?? ta
 const LODGING = /^(hotel|hostel|guest_house|motel|ryokan|internet_cafe|camp_site)$/;
 const EATING = /^(restaurant|cafe|fast_food|bar|pub|izakaya|food_court)$/;
 
-/** 広い場所は、その端までの距離。中にいれば 0 */
-const away = (p: Position, { lat, lon, bounds: b }: Spot) => (b ? distance(p, [Math.min(Math.max(p[0], b.minlon), b.maxlon), Math.min(Math.max(p[1], b.minlat), b.maxlat)]) : distance(p, [lon!, lat!]));
 const centre = ({ lat, lon, bounds: b }: Spot): Position => (b ? [(b.minlon + b.maxlon) / 2, (b.minlat + b.maxlat) / 2] : [lon!, lat!]);
 
+const JAPANESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const title = ({ tags }: Spot) => {
   const name = tags.name!;
   // 正式な名前より、ふだん呼ぶ名前のほうが短い（東京国際空港は羽田空港）
-  if (tags.aeroway === 'aerodrome') return [name, ...[tags.alt_name, tags['alt_name:ja'], tags.short_name, tags['short_name:ja']].flatMap((names) => names?.split(';') ?? [])].filter((other) => /(空港|airport)$/i.test(other)).sort((a, b) => a.length - b.length)[0] ?? name;
+  if (TERMINALS.plane!(tags)) return [name, ...[tags.alt_name, tags['alt_name:ja'], tags.short_name, tags['short_name:ja']].flatMap((names) => names?.split(';') ?? [])].filter((other) => /(空港|airport)$/i.test(other)).sort((a, b) => a.length - b.length)[0] ?? name;
   // 日本語で読む地名にだけ「駅」「バス停」を添える。ほかの言葉では、その土地の呼び名のままが探しやすい
-  const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(name);
-  if (/^(station|halt)$/.test(tags.railway ?? '')) return japanese && !/[駅停]$/.test(name) ? `${name}駅` : name;
-  if (tags.highway === 'bus_stop') return japanese ? `${name} バス停` : name;
+  const japanese = JAPANESE.test(name);
+  if (TERMINALS.train!(tags)) return japanese && !/[駅停]$/.test(name) ? `${name}駅` : name;
+  if (TERMINALS.bus!(tags)) return japanese ? `${name} バス停` : name;
   return tags.branch && !name.includes(tags.branch) ? `${name} ${tags.branch}` : name;
 };
 
@@ -75,10 +71,10 @@ function fit(spot: Spot, { at, hours, night }: Stop) {
 
 /** 乗り降りした駅や空港など */
 function terminalOf(stop: Stop, spots: Spot[]) {
-  for (const { mode, exact, is } of TERMINALS) {
+  for (const { mode, exact } of ORDER) {
     // 用があって寄った所は、バス停でなくその場所の名前にする
     if (!stop.modes.includes(mode) || (mode === 'bus' && stop.hours > 0)) continue;
-    const [spot] = spots.filter((spot) => is(spot.tags) && away(stop.at, spot) <= TERMINAL_RADIUS[mode]! / 1000).sort((a, b) => away(stop.at, a) - away(stop.at, b));
+    const [spot] = spots.filter((spot) => TERMINALS[mode]!(spot.tags) && away(stop.at, spot) <= TERMINAL_RADIUS[mode]! / 1000).sort((a, b) => away(stop.at, a) - away(stop.at, b));
     if (spot) return { mode, exact, spot };
   }
   return undefined;
@@ -95,10 +91,17 @@ function spotOf(stop: Stop, spots: Spot[], known: { name: string; at: Position }
     .sort((a, b) => a.far - b.far);
   const [first, second] = found.filter(({ name }, i) => found.findIndex((other) => other.name === name) === i);
   const clear = !!first && first.far < CLEAR;
-  const [station] = stop.hours < PASSING ? spots.filter(({ tags }) => /^(station|halt)$/.test(tags.railway ?? '')).map((spot) => ({ name: title(spot), far: away(stop.at, spot) })).sort((a, b) => a.far - b.far) : [];
+  const [station] = stop.hours < PASSING ? spots.filter(({ tags }) => TERMINALS.train!(tags)).map((spot) => ({ name: title(spot), far: away(stop.at, spot) })).sort((a, b) => a.far - b.far) : [];
   const name = station && station.far <= AT_STATION ? station.name : same && same.far < SAME && (stop.hours < BRIEF || !clear) ? same.name : first?.name;
   const sure = name === first?.name && clear && (!second || second.far - first.far > CLEAR);
   return { name, at: stop.at, others: sure ? [] : [...new Set(found.map((other) => other.name))].filter((other) => other !== name).slice(0, 3) };
+}
+
+/** 名前のある場所がないとき、どのあたりか */
+function areaOf({ at }: Stop, areas: Spot[]): Place {
+  const [near] = areas.map((area) => ({ name: area.tags.name!, far: away(at, area) / AREAS[area.tags.place!]! })).sort((a, b) => a.far - b.far);
+  if (!near) return { at, others: [] };
+  return { name: JAPANESE.test(near.name) ? `${near.name}付近` : near.name, at, others: [], area: true };
 }
 
 export async function namePlaces(stops: Stop[], atlas: Atlas): Promise<Place[]> {
@@ -118,10 +121,14 @@ export async function namePlaces(stops: Stop[], atlas: Atlas): Promise<Place[]> 
   // 残りは、長くいた所から決める
   for (const [i, stop] of [...stops.entries()].sort(([, a], [, b]) => b.hours - a.hours)) {
     if (places[i]) continue;
-    places[i] = spotOf(stop, spots, known);
-    if (stop.hours > 0 && places[i].name) known.push({ name: places[i].name, at: stop.at });
+    const spot = spotOf(stop, spots, known);
+    places[i] = spot;
+    if (stop.hours > 0 && spot.name) known.push({ name: spot.name, at: stop.at });
   }
-  return places;
+  const nameless = stops.filter((_, i) => !places[i]!.name);
+  if (!nameless.length) return places;
+  const areas = await atlas.areas(nameless.map(({ at }) => at));
+  return places.map((place, i) => (place.name ? place : areaOf(stops[i]!, areas)));
 }
 
 /** 自宅から一番近い駅。自宅の位置を外へ送らないよう、広い範囲の駅を取ってきて、手元で選ぶ */

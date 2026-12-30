@@ -5,8 +5,8 @@
 // 絵のためのデータなので、道のつながりは入っていない。端が触れている所と、同じ高さで交わる所をつなぐ。
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
-import { NEARBY, PREMISES, PREMISES_RADIUS, ROADS, RUNWAYS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
-import { distance, toSegment, type Mode, type Position } from './geo';
+import { AREAS, LANES, LANES_RADIUS, NEARBY, PREMISES, PREMISES_RADIUS, ROADS, RUNWAYS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
+import { distance, type Mode, type Position } from './geo';
 import { Grid, type Box, type Point } from './grid';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
@@ -54,6 +54,12 @@ function* tilesIn([west, south, east, north]: Bounds, z: number): Generator<Tile
   const [[left, top], [right, bottom]] = [project([west, north], z), project([east, south], z)];
   for (let x = Math.floor(left / EXTENT); x <= Math.floor(right / EXTENT); x++) for (let y = Math.floor(top / EXTENT); y <= Math.floor(bottom / EXTENT); y++) yield { x: (x + 2 ** z) % 2 ** z, y, z };
 }
+/** 点から線分までの目盛りの数 */
+const fromSegment = (p: Point, a: Point, b: Point) => {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.sqrt((a[0] + t * dx - p[0]) ** 2 + (a[1] + t * dy - p[1]) ** 2);
+};
 /** 点から km までの四角 */
 const around = ([lng, lat]: Position, km: number): Bounds => {
   const [up, right] = [km / KM, km / KM / Math.cos((lat * Math.PI) / 180)];
@@ -113,6 +119,18 @@ function clip(line: Point[]): Point[][] {
   }
   if (part.length > 1) parts.push(part);
   return parts;
+}
+
+/** 線が、どれかの点から km までを通るか */
+function beside(centres: Position[], km: number, z: number) {
+  const reach = Math.max(...centres.map(([, lat]) => (km / KM / 360 / Math.cos((lat * Math.PI) / 180)) * world(z)));
+  const grid = new Grid<Point>(reach * 2);
+  for (const p of centres.map((centre) => project(centre, z))) grid.add([p, p], p);
+  return (line: Point[]) => line.some((b, i) => {
+    const a = line[i - 1] ?? b;
+    const box: Box = [[Math.min(a[0], b[0]) - reach, Math.min(a[1], b[1]) - reach], [Math.max(a[0], b[0]) + reach, Math.max(a[1], b[1]) + reach]];
+    return [...grid.within(box)].some((p) => fromSegment(p, a, b) < reach);
+  });
 }
 
 /** 線の集まりを、番号の付いた点でつながる道にする。crossing なら、同じ高さで交わる所もつなぐ */
@@ -279,21 +297,18 @@ export function tileAtlas(): Atlas {
       for (const box of boxes) band.add(corners(box), box);
       const inBand = ({ points }: { points: Point[] }) => {
         const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
-        return band.within([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]).size > 0;
+        return band.touches([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]);
       };
       const lineOf = (tags: Record<string, string>) => ({ lines, tags: feature }: Feature) => lines.map((points) => ({ points, tags: { ...tags, ...(mode === 'train' ? {} : { highway: highwayOf(feature), oneway: feature.oneway ? 'yes' : 'no' }) }, level: `${feature.brunnel ?? ''}${feature.layer ?? ''}`, reversed: feature.oneway === -1 }));
       if (mode === 'train') return connect((await read(tiles, 'transportation', ({ class: kind }) => kind === 'rail' || kind === 'transit')).flatMap((feature) => lineOf(feature.tags.service ? { service: String(feature.tags.service) } : {})(feature)).filter(inBand), z, false);
       if (mode === 'ship') return connect((await read(tiles, 'transportation', ({ class: kind }) => kind === 'ferry')).flatMap(lineOf({})).filter(inBand), z, false);
       const main = new RegExp(`^(${ROADS[mode]})$`);
-      const near = [via[0]!, via.at(-1)!];
-      const lines = (await read(tiles, 'transportation', (tags) => main.test(highwayOf(tags)) || (PREMISES.test(highwayOf(tags)) && tags.access !== 'no')))
+      const passing = beside(via, LANES_RADIUS / 1000, z);
+      const arriving = beside([via[0]!, via.at(-1)!], PREMISES_RADIUS / 1000, z);
+      const lines = (await read(tiles, 'transportation', (tags) => main.test(highwayOf(tags)) || LANES.test(highwayOf(tags)) || (PREMISES.test(highwayOf(tags)) && tags.access !== 'no')))
         .flatMap(lineOf({}))
         .filter(inBand)
-        // 駅前や空港の構内の道は、両端のまわりだけ
-        .filter(({ points, tags }) => main.test(tags.highway!) || near.some((p) => points.some((point, i) => {
-          const at = unproject(point, z);
-          return (i ? toSegment(p, unproject(points[i - 1]!, z), at) : distance(p, at)) < PREMISES_RADIUS / 1000;
-        })))
+        .filter(({ points, tags }) => main.test(tags.highway!) || (LANES.test(tags.highway!) ? passing : arriving)(points))
         .map(({ reversed, points, ...line }) => ({ ...line, points: reversed ? points.toReversed() : points }));
       return connect(lines, z, true);
     },
@@ -317,6 +332,18 @@ export function tileAtlas(): Atlas {
         spots.push({ bounds: { minlat, minlon, maxlat, maxlon }, tags: { name: String(tags.name), aeroway: 'aerodrome' } });
       }
       return spots;
+    },
+
+    async areas(points) {
+      const areasIn = async (centres: Position[], z: number) => (await read(unique(centres.flatMap((at) => [...tilesIn(around(at, 0.5), z)])), 'place', ({ class: kind, name }) => String(kind) in AREAS && !!name, true))
+        .map(({ tags, lines }) => {
+          const [lon, lat] = unproject(lines[0]![0]!, z);
+          return { lon, lat, tags: { name: String(tags.name), place: String(tags.class) } };
+        });
+      const near = await areasIn(points, FINEST);
+      // 田舎では、一番細かいタイルに1つもないことがある
+      const bare = points.filter((at) => !near.some(({ lon, lat, tags }) => distance(at, [lon, lat]) < AREAS[tags.place]!));
+      return bare.length ? [...near, ...(await areasIn(bare, 12))] : near;
     },
 
     async stations(home) {

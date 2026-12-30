@@ -25,6 +25,11 @@ export const distance = (a: Position, b: Position) => {
 };
 /** 2つの時刻の間（分）。時差が違ってもよい */
 export const minutes = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 60_000;
+/** 分を足す。時差は、渡さなければ元のまま */
+export const later = (time: string, by: number, zone = time.match(/(Z|[+-]\d{2}:\d{2})$/)?.[0] ?? 'Z') => {
+  const shift = zone === 'Z' ? 0 : (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4)));
+  return new Date(Date.parse(time) + (by + shift) * 60_000).toISOString().slice(0, 19) + zone;
+};
 /** 日付変更線をまたぐ線の経度を、180度を越えて続く値にする。そのまま描くと、地図を逆に回ってしまう */
 export const unwrap = (path: Position[]) => {
   let last = path[0]?.[0] ?? 0;

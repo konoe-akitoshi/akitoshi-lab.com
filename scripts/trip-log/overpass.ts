@@ -2,7 +2,7 @@
 // 無料の借り物で大勢では使えないので、画面から使うときは tiles.ts にする。取ってきたものは cache のフォルダに残す
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { NEARBY, PREMISES_RADIUS, ROADS, RUNWAYS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
+import { AREAS, LANES_RADIUS, NEARBY, PREMISES_RADIUS, ROADS, RUNWAYS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
 import { findFlight, findUsual } from './flight';
 import type { Mode, Position } from './geo';
 
@@ -25,8 +25,9 @@ export const overpassAtlas = (cache: string): Atlas => ({
     const margin = 0.03;
     const box = [Math.min(...lats) - margin, Math.min(...lngs) - margin, Math.max(...lats) + margin, Math.max(...lngs) + margin].map((n) => n.toFixed(2));
     const lines = mode === 'train' ? 'way[railway~"^(rail|subway|light_rail|tram|narrow_gauge)$"]' : mode === 'ship' ? 'way[route=ferry]' : roads(ROADS[mode]!);
+    const lanes = mode === 'car' || mode === 'taxi' || mode === 'bus' ? via.map(([lng, lat]) => `${roads('unclassified|residential')}(around:${LANES_RADIUS},${lat},${lng});`) : [];
     const around = mode === 'train' || mode === 'ship' ? [] : [via[0]!, via.at(-1)!].map(([lng, lat]) => `${roads('service|footway|pedestrian')}[access!=private](around:${PREMISES_RADIUS},${lat},${lng});`);
-    return overpass(`[out:json][timeout:60];(${lines}(${box});${around.join('')});out body geom;`, cache);
+    return overpass(`[out:json][timeout:60];(${lines}(${box});${[...around, ...lanes].join('')});out body geom;`, cache);
   },
   spots(stops) {
     const around = ([lng, lat]: Position, radius: number) => `(around:${radius},${lat},${lng});`;
@@ -35,6 +36,10 @@ export const overpassAtlas = (cache: string): Atlas => ({
       ...SPOTS.map((filter) => filter + around(at, NEARBY)),
     ]);
     return overpass<Spot>(`[out:json][timeout:60];(${[...new Set(parts)].join('')});out body bb qt;`, cache);
+  },
+  areas(points) {
+    const parts = new Set(points.map(([lng, lat]) => `node[place~"^(${Object.keys(AREAS).join('|')})$"][name](around:5000,${lat.toFixed(2)},${lng.toFixed(2)});`));
+    return overpass<Spot>(`[out:json][timeout:60];(${[...parts].join('')});out body;`, cache);
   },
   stations(home) {
     // 約20km 四方
