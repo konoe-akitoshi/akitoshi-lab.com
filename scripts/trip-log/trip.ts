@@ -25,6 +25,8 @@ export interface Trip {
 export interface Records {
   stays: Stay[];
   trips: Trip[];
+  /** バスかもしれない車の移動。旅の途中で切っても車を戻したか分かるよう、期間の外も含めて古い順に */
+  cars: Trip[];
   track: Fix[];
   homes: Position[];
 }
@@ -64,10 +66,15 @@ const CYCLING = 30;
 const PAUSE = 15;
 /** 自宅からこの距離（km）までを、自宅とみなす */
 const HOME_RADIUS = 0.5;
+/** 車を停めた所と、次に乗った所がこれより近ければ、同じ車とみなす（km） */
+const PARKED = 0.5;
+/** 自宅からこれより近くで乗り降りしていれば、家の前まで来たとみなす（km） */
+const DOOR = 0.15;
 /** 線の長さと記録の距離がこの割合より違えば、どちらかが間違っている */
 const DIFFERENT = 0.2;
 /** 記録の点が、線からこれより離れていれば知らせる（km） */
 const STRAY = 0.2;
+const RIDDEN = '記録では車。車を元の所へ戻していないので、バスにした';
 /** 名前の分からない場所 */
 const UNKNOWN = '？';
 /** 記録のない時間がこれより長ければ知らせる（分） */
@@ -101,6 +108,21 @@ function joinTrains(trips: Trip[]): Move[] {
 
 /** ならした速さ（km/h） */
 const speedOf = ({ km, start, end }: Pick<Trip, 'km' | 'start' | 'end'>) => km / Math.max(minutes(start, end) / 60, 1 / 3600);
+
+/**
+ * 自分で運転した移動の始まりの時刻。車は置き去りにできないので、停めた所からまた乗り、最初の所へ戻る。
+ * 戻っていなければ、運転ではない。往復のバスは見分けられず、運転に入る
+ */
+function drivenOf(cars: Trip[]) {
+  const driven = new Set<string>();
+  for (const [first, { from }] of cars.entries()) {
+    for (let last = first; last < cars.length; last++) {
+      if (last > first && distance(cars[last - 1]!.to, cars[last]!.from) > PARKED) break;
+      if (distance(from, cars[last]!.to) <= PARKED) for (const { start } of cars.slice(first, last + 1)) driven.add(start);
+    }
+  }
+  return driven;
+}
 
 /** 記録の手段が、速さとつじつまが合わなければ直す */
 function fixMode(move: Move) {
@@ -152,7 +174,7 @@ function measure(recorded: number, drawn: Drawn | undefined, straight: number) {
   return { km: recorded, check: `線（${round(drawn.km)}km）が、記録（${round(recorded)}km）より長い。遠回りしているかもしれない` };
 }
 
-export async function buildLog({ stays, trips, track, homes }: Records, cache: string): Promise<Log> {
+export async function buildLog({ stays, trips, cars, track, homes }: Records, cache: string): Promise<Log> {
   const nearHome = (p: Position) => homes.some((home) => distance(home, p) < HOME_RADIUS);
   const stayBetween = (from?: string, to?: string) =>
     (from ? stays : stays.toReversed()).find((stay) => (!from || minutes(from, stay.start) >= 0) && (!to || minutes(stay.end, to) >= 0));
@@ -163,6 +185,15 @@ export async function buildLog({ stays, trips, track, homes }: Records, cache: s
     move.points = track.filter(({ time, at }) => minutes(move.start, time) > 0 && minutes(time, move.end) > 0 && !nearHome(at));
   }
   const edges = edgesOf(moves, stayBetween, nearHome);
+  // 推測のバスで地名をバス停にしないよう、両端を決めた後に直す
+  const driven = drivenOf(cars);
+  for (const move of moves) {
+    // バスは家の前まで来ないので、車のままにする。運転、タクシー、送迎は分けない
+    const door = homes.some((home) => Math.min(distance(home, move.from), distance(home, move.to)) < DOOR);
+    if (door || driven.has(move.start) || !cars.some(({ start }) => start === move.start)) continue;
+    move.mode = 'bus';
+    move.notes.push(RIDDEN);
+  }
 
   // 自宅は、最寄りの駅に置き換える。自宅の位置は、地名を調べるときも外へ送らない
   const home = edges.flat().find((edge) => edge.home);
@@ -195,7 +226,8 @@ export async function buildLog({ stays, trips, track, homes }: Records, cache: s
       drawn?.how,
       check,
       speedOf({ km, start, end }) > (mode === 'bike' ? CYCLING : MAX_SPEED[mode]) && `${round(km)}km を${Math.round(minutes(start, end))}分で動いたことになる。時刻か手段が違う`,
-      mode === 'car' && '車か、バスか、タクシーか',
+      mode === 'car' && driven.has(start) && '往復のバスかもしれない',
+      notes.includes(RIDDEN) && '車か自転車かもしれない',
       drawn && via.length > 2 && mode !== 'train' && drawn.off > STRAY && `記録の点が、線から最大 ${drawn.off.toFixed(1)}km 離れている`,
       !to.name && `着いた場所の名前が分からない（${to.at[1]}, ${to.at[0]}）`,
       to.others.length > 0 && `着いた場所「${to.name}」。ほかの候補: ${to.others.join('、')}（${to.at[1]}, ${to.at[0]}）`,

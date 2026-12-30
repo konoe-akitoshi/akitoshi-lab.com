@@ -39,6 +39,9 @@ const HERE = 0.03;
 const CLEAR = 0.02;
 /** 用があったとは限らない、短い滞在（時間） */
 const BRIEF = 0.4;
+/** 駅からこれより近く（km）、これより短い（時間）立ち寄りは、中の店でなく駅の名前にする */
+const AT_STATION = 0.1;
+const PASSING = 1;
 
 /** 線路や滑走路にも名前があるが、場所ではないので除く */
 const BOARDING = /^(station|halt|aerodrome|terminal)$/;
@@ -95,7 +98,8 @@ function spotOf(stop: Stop, spots: Spot[], known: { name: string; at: Position }
     .sort((a, b) => a.far - b.far);
   const [first, second] = found.filter(({ name }, i) => found.findIndex((other) => other.name === name) === i);
   const clear = !!first && first.far < CLEAR;
-  const name = same && same.far < SAME && (stop.hours < BRIEF || !clear) ? same.name : first?.name;
+  const [station] = stop.hours < PASSING ? spots.filter(({ tags }) => /^(station|halt)$/.test(tags.railway ?? '')).map((spot) => ({ name: title(spot), far: away(stop.at, spot) })).sort((a, b) => a.far - b.far) : [];
+  const name = station && station.far <= AT_STATION ? station.name : same && same.far < SAME && (stop.hours < BRIEF || !clear) ? same.name : first?.name;
   const sure = name === first?.name && clear && (!second || second.far - first.far > CLEAR);
   return { name, at: stop.at, others: sure ? [] : [...new Set(found.map((other) => other.name))].filter((other) => other !== name).slice(0, 3) };
 }
