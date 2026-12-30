@@ -228,6 +228,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
     if (note) notes.push(note);
 
     const next = moves[i + 1];
+    const cut = distance(move.to, to.at);
     const doubts = [
       !drawn && '道がつながらないので、記録の点を直線で結んだ',
       drawn?.how,
@@ -238,6 +239,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
       drawn && via.length > 2 && mode !== 'train' && drawn.off > STRAY && `記録の点が、線から最大 ${drawn.off.toFixed(1)}km 離れている`,
       !to.name && `着いた場所の名前が分からない（${to.at[1]}, ${to.at[0]}）`,
       to.others.length > 0 && `着いた場所「${to.name}」。ほかの候補: ${to.others.join('、')}（${to.at[1]}, ${to.at[0]}）`,
+      cut > Math.max(HOME_RADIUS, move.km * DIFFERENT) && `記録は、着く${round(cut)}km手前で途切れている。着いた時刻は、もっと遅いかもしれない`,
       next && !stayBetween(end, next.start) && minutes(end, next.start) > GAP && `このあと ${clock(next.start)} まで記録がない`,
     ];
     checks.push(...doubts.filter((what) => typeof what === 'string' && what !== '').map((what) => ({ leg: legs.length, what: what as string })));
