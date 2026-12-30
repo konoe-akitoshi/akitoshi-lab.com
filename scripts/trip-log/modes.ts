@@ -52,7 +52,7 @@ async function guess(move: Move, beside: (Mode | undefined)[], ends: [Position, 
   const drawn = await Promise.all((['train', 'car'] as const).map(async (mode) => {
     const via = passed({ ...move, mode }, ...ends);
     const line = await draw({ mode, via, start: move.start, end: move.end }, atlas).catch(() => undefined);
-    if (!line || line.km > time * AVERAGE[mode]! || [line.path[0]!, line.path.at(-1)!].some((p, i) => distance(p, ends[i]!) > REACHED)) return undefined;
+    if (!line || line.km > time * AVERAGE[mode]! || line.added > REACHED) return undefined;
     const points = move.points.map(({ at }) => Math.min(STRAY, toLine(at, line.path)));
     return { mode, off: points.reduce((sum, off) => sum + off, 0) / (points.length || 1) };
   }));

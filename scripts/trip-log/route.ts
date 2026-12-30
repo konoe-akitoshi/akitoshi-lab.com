@@ -169,6 +169,8 @@ export interface Drawn {
   km: number;
   /** via のうち、線から一番離れた点の距離（km） */
   off: number;
+  /** 道や線路から出発地と到着地まで、直線で足した長さ。長いほう（km） */
+  added: number;
   flight?: string;
   /** その日の航跡の代わりに使った、別の日の便 */
   borrowed?: { flight: string; date: string };
@@ -209,7 +211,7 @@ async function choose({ mode, via, start, end, flight, track = [] }: Move, atlas
     const scheduled = findRoute(await atlas.ways(mode, ends), mode, ends);
     if (!scheduled) return { route: via, how: '定期航路がないので、via を直線で結んだ' };
     const { route, used } = await followFerry(scheduled, track, start, end, atlas);
-    return { route: [ends[0], ...route, ends[1]], how: `定期航路（スマホの記録 ${track.length}点のうち ${used}点に合わせた）` };
+    return { route, how: `定期航路（スマホの記録 ${track.length}点のうち ${used}点に合わせた）` };
   }
   return { route: findRoute(await atlas.ways(mode, via), mode, via), how: '' };
 }
@@ -218,7 +220,11 @@ async function choose({ mode, via, start, end, flight, track = [] }: Move, atlas
 export async function draw(move: Move, atlas: Atlas): Promise<Drawn | undefined> {
   const { route, ...rest } = await choose(move, atlas);
   if (!route) return undefined;
+  // 道や線路は、駅や店の少し手前で終わる。前後の移動と途切れないよう、出発地と到着地まで延ばす
+  const ends = [move.via[0]!, move.via.at(-1)!] as const;
+  const added = Math.max(distance(ends[0], route[0]!), distance(ends[1], route.at(-1)!));
+  const joined = [ends[0], ...route, ends[1]].filter((p, i, all) => i === 0 || distance(p, all[i - 1]!) > 0);
   // 飛行機と船は長く、細かい揺れは見えないので、点を多めに減らす
-  const path = thin(unwrap(route), move.mode === 'plane' || move.mode === 'ship' ? 0.05 : undefined).map((p) => p.map((n) => Number(n.toFixed(5))) as Position);
-  return { ...rest, path, km: lengthOf(route), off: Math.max(...move.via.map((p) => toLine(p, route))) };
+  const path = thin(unwrap(joined), move.mode === 'plane' || move.mode === 'ship' ? 0.05 : undefined).map((p) => p.map((n) => Number(n.toFixed(5))) as Position);
+  return { ...rest, path, added, km: lengthOf(joined), off: Math.max(...move.via.map((p) => toLine(p, route))) };
 }

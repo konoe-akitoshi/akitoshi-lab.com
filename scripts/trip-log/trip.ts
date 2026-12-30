@@ -59,10 +59,14 @@ export interface Log {
 
 /** 自宅からこの距離（km）までを、自宅とみなす */
 const HOME_RADIUS = 0.5;
+/** 自宅の最寄りの駅からこれより離れなかった移動は、駅までの行き来とみなす（km） */
+const AROUND = 2;
 /** 線の長さと記録の距離がこの割合より違えば、どちらかが間違っている */
 const DIFFERENT = 0.2;
 /** 記録の点が、線からこれより離れていれば知らせる（km） */
 const STRAY = 0.2;
+/** 道や線路のない所を、これより長く直線でつないだら知らせる（km） */
+const BEYOND = 0.3;
 /** 名前の分からない場所 */
 const UNKNOWN = '？';
 /** 記録のない時間がこれより長ければ知らせる（分） */
@@ -118,9 +122,9 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
   const plans = moves.flatMap((move, i) => {
     const [from, to] = edges[i]!.map(placeOf) as [Place, Place];
     if (home && edges[i]!.some((edge) => edge.home)) {
-      // 自宅と最寄りの駅の間は、載せない
-      if (distance(from.at, to.at) < HOME_RADIUS) return [];
       move.points = move.points.filter(({ at }) => distance(home, at) > distance(home, station!.at));
+      // 自宅と最寄りの駅の間は、載せない。遠くを回って戻った移動は載せる
+      if (distance(from.at, to.at) < HOME_RADIUS && !move.points.some(({ at }) => distance(station!.at, at) > AROUND)) return [];
       move.notes.push('自宅側は、最寄りの駅から始まる（終わる）形にした');
     }
     return [{ i, move, from, to, via: passed(move, from.at, to.at) }];
@@ -141,6 +145,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
       !drawn && '道がつながらないので、記録の点を直線で結んだ',
       drawn?.how,
       check,
+      drawn && drawn.added > BEYOND && `道や線路が端まで届かず、${drawn.added.toFixed(1)}km を直線でつないだ`,
       ...move.doubts,
       speedOf({ km, start, end }) > (mode === 'bike' ? CYCLING : MAX_SPEED[mode]) && `${round(km)}km を${Math.round(minutes(start, end))}分で動いたことになる。時刻か手段が違う`,
       drawn && via.length > 2 && mode !== 'train' && drawn.off > STRAY && `記録の点が、線から最大 ${drawn.off.toFixed(1)}km 離れている`,

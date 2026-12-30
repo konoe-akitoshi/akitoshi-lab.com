@@ -12,6 +12,8 @@ import { Grid, type Box, type Point } from './grid';
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 /** 一番細かいタイル。店や細い道は、ここにしかない */
 const FINEST = 14;
+/** 駅からこの距離（km）までの線路を、その駅のものとみなす */
+const AT_PLATFORM = 0.1;
 /** 道が入っている、一番粗いタイル */
 const COARSEST = 6;
 /** 1区間の道に使うタイルの数。長い移動ほど、粗いタイルにする */
@@ -68,11 +70,11 @@ const around = ([lng, lat]: Position, km: number): Bounds => {
 const unique = (tiles: Iterable<Tile>) => [...new Map([...tiles].map((tile) => [`${tile.z}/${tile.x}/${tile.y}`, tile])).values()];
 
 /** via に沿った帯を、四角の並びで返す。点の間が長いほど、どこを通ったか分からないので幅を広げる */
-function along(via: Position[], mode: Mode): Bounds[] {
+function along(via: Position[], mode: Mode, subway: boolean): Bounds[] {
   // 線路は駅の間で大きく曲がり、航路は沖へ大きくふくらむ
-  const [least, most] = mode === 'train' || mode === 'ship' ? [2, 120] : [0.5, 30];
+  const [least, most] = (mode === 'train' && !subway) || mode === 'ship' ? [2, 120] : [0.5, 30];
   // 山を避ける線路は、直線の3分の1ほどまで横へふくらむ（金沢と長野の間など）
-  const swell = mode === 'train' ? 0.35 : 0.2;
+  const swell = mode === 'train' && !subway ? 0.35 : 0.2;
   const boxes: Bounds[] = [];
   for (let i = 1; i < via.length; i++) {
     const [a, b] = [via[i - 1]!, via[i]!];
@@ -85,8 +87,8 @@ function along(via: Position[], mode: Mode): Bounds[] {
 }
 
 /** 1区間に使うタイル。多すぎれば、粗くする */
-function coverOf(mode: Mode, via: Position[]) {
-  const boxes = along(via, mode);
+function coverOf(mode: Mode, via: Position[], subway = false) {
+  const boxes = along(via, mode, subway);
   for (let z = FINEST; ; z--) {
     const tiles = unique(boxes.flatMap((box) => [...tilesIn(box, z)]));
     if (tiles.length <= ENOUGH || z === COARSEST) return { z, tiles, boxes };
@@ -282,15 +284,30 @@ export function tileAtlas(): Atlas {
     return found.flatMap(({ tags, lines }) => lines.map((points) => ({ nodes: [], tags: { ref: String(tags.ref) }, geometry: points.map((p) => { const [lon, lat] = unproject(p, z); return { lon, lat }; }) })));
   };
 
+  /** 地下鉄は、一番細かいタイルにしか載っていない。地下鉄だけの駅で乗り降りしていれば、範囲を絞って細かいタイルで読む */
+  const coverFor = async (mode: Mode, via: Position[]) => {
+    const cover = coverOf(mode, via);
+    if (mode !== 'train' || cover.z === FINEST) return cover;
+    const underground = await Promise.all([via[0]!, via.at(-1)!].map(async (end) => {
+      const lines = await read(unique(tilesIn(around(end, AT_PLATFORM), FINEST)), 'transportation', ({ class: kind }) => kind === 'rail' || kind === 'transit');
+      const near = beside([end], AT_PLATFORM, FINEST);
+      const kinds = lines.filter(({ lines }) => lines.some(near)).map(({ tags }) => tags.subclass);
+      return kinds.length > 0 && kinds.every((kind) => kind === 'subway');
+    }));
+    if (!underground.includes(true)) return cover;
+    const fine = coverOf(mode, via, true);
+    return fine.z === FINEST ? fine : cover;
+  };
+
   return {
     runways,
     prepare(mode, via) {
       // 取れなければ、使うときにもう一度試す
-      for (const tile of coverOf(mode, via).tiles) load(tile).catch(() => {});
+      coverFor(mode, via).then(({ tiles }) => { for (const tile of tiles) load(tile).catch(() => {}); }).catch(() => {});
     },
 
     async ways(mode, via) {
-      const { z, tiles, boxes } = coverOf(mode, via);
+      const { z, tiles, boxes } = await coverFor(mode, via);
       // タイルは帯よりずっと広いことがあるので、帯にかからない道は落とす
       const corners = ([west, south, east, north]: Bounds): Box => [project([west, north], z), project([east, south], z)];
       const band = new Grid<Bounds>(EXTENT);
