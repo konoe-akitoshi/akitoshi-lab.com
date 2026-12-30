@@ -25,6 +25,14 @@ jobs:
       - name: Install dependencies
         run: bun install
 
+      # 画像の変換がビルドの大半を占めるので、Astro が残した変換済みの画像を次へ引き継ぐ
+      - name: Restore optimized images
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.astro
+          key: astro-images-${{ hashFiles('bun.lock', 'astro.config.mjs', 'src/assets/**', 'src/content/**') }}
+          restore-keys: astro-images-
+
       - name: Build
         run: bun run build
 
