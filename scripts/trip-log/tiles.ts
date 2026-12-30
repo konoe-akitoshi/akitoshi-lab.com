@@ -64,12 +64,14 @@ const unique = (tiles: Iterable<Tile>) => [...new Map([...tiles].map((tile) => [
 /** via に沿った帯を、四角の並びで返す。点の間が長いほど、どこを通ったか分からないので幅を広げる */
 function along(via: Position[], mode: Mode): Bounds[] {
   // 線路は駅の間で大きく曲がり、航路は沖へ大きくふくらむ
-  const [least, most] = mode === 'train' ? [2, 30] : mode === 'ship' ? [2, 120] : [0.5, 30];
+  const [least, most] = mode === 'train' || mode === 'ship' ? [2, 120] : [0.5, 30];
+  // 山を避ける線路は、直線の3分の1ほどまで横へふくらむ（金沢と長野の間など）
+  const swell = mode === 'train' ? 0.35 : 0.2;
   const boxes: Bounds[] = [];
   for (let i = 1; i < via.length; i++) {
     const [a, b] = [via[i - 1]!, via[i]!];
     const length = distance(a, b);
-    const width = Math.min(least + length * 0.2, most);
+    const width = Math.min(least + length * swell, most);
     const steps = Math.max(1, Math.ceil(length / width));
     for (let step = 0; step <= steps; step++) boxes.push(around([a[0] + ((b[0] - a[0]) * step) / steps, a[1] + ((b[1] - a[1]) * step) / steps], width));
   }

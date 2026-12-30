@@ -29,11 +29,9 @@ const AVOID = 2;
 const STEP = 0.05;
 /** 測位がずれた点のために無理な往復をしないよう、この距離（km）の遠回りと引き換えに1点飛ばせる */
 const SKIP = 1;
-/** 線路のデータの欠けは、これより短ければ直線でつなぐ（km） */
+/** 地図の上で離れている線路どうしは、これより近ければ、欠けか乗り換えとみなして直線でつなぐ（km） */
 const GAP = 1.5;
-/** これより短い線路の切れ端は、つながない（km） */
-const PIECE = 5;
-/** 大きな駅では路線ごとに線路が離れているので、駅からこの距離（km）までの、どの線路からでも乗り降りできる。離れた分は、道のりの WALK 倍に数える */
+/** 大きな駅では路線ごとに線路が離れているので、駅からこの距離（km）までの、どの線路からでも乗り降りできる。線路の外を動く分は、道のりの WALK 倍に数える */
 const STATION = 0.5;
 const WALK = 3;
 
@@ -183,6 +181,38 @@ class Network {
   }
 }
 
+/** 離れている線路どうしを、GAP 四方のマスごとに、一番近い所でつなぐ。どの路線を使うかは、つないだ後の道のりで決まる */
+function bridge(network: Network) {
+  const { at } = network;
+  if (!at.length) return;
+  const groups = network.groups();
+  const groupOf = new Int32Array(at.length);
+  groups.forEach((group, i) => group.forEach((node) => (groupOf[node] = i)));
+  const [up, right] = [GAP / 111.2, GAP / 111.2 / Math.cos((Math.max(...[at[0]!, at.at(-1)!].map(([, lat]) => Math.abs(lat))) * Math.PI) / 180)];
+  const cells = new Map<string, number[]>();
+  const cellOf = ([lng, lat]: Position) => [Math.floor(lng / right), Math.floor(lat / up)] as const;
+  at.forEach((p, node) => {
+    const key = cellOf(p).join();
+    if (!cells.get(key)?.push(node)) cells.set(key, [node]);
+  });
+  for (const inside of cells.values()) {
+    const [x, y] = cellOf(at[inside[0]!]!);
+    const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dy) => cells.get([x + dx, y + dy].join()) ?? []));
+    /** 線路の組ごとの、一番近い所 */
+    const gaps = new Map<number, { length: number; from: number; to: number }>();
+    for (const from of inside) for (const to of around) {
+      if (groupOf[from]! >= groupOf[to]!) continue;
+      const length = distance(at[from]!, at[to]!);
+      const pair = groupOf[from]! * groups.length + groupOf[to]!;
+      if (length < (gaps.get(pair)?.length ?? GAP)) gaps.set(pair, { length, from, to });
+    }
+    for (const { length, from, to } of gaps.values()) {
+      network.link(from, to, length * WALK);
+      network.link(to, from, length * WALK);
+    }
+  }
+}
+
 /** via を順番に通る、一番通りやすい道 */
 function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undefined {
   const network = new Network();
@@ -234,47 +264,20 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
     });
   }
 
-  // 一番大きいつながりだけを使う
-  const groups = network.groups();
-  /** つながりの長さ（km）。行きと帰りを別に数える */
-  const lengths = new Map(groups.map((group) => {
+  if (mode === 'train') bridge(network);
+  // 両方の端に届くつながりを使う。測位の誤差の範囲で同じくらい近ければ、長いほう
+  const groups = network.groups().map((group) => ({
+    group,
+    reach: Math.max(...ends.map((p) => group.reduce((least, node) => Math.min(least, distance(at[node]!, p)), Infinity))),
+  }));
+  const closest = groups.reduce((least, { reach }) => Math.min(least, reach), Infinity);
+  if (!groups.length || (mode === 'ship' && closest > PORT)) return undefined;
+  const lengthOf = (group: number[]) => {
     let sum = 0;
     for (const node of group) network.each(node, (to) => (sum += distance(at[node]!, at[to]!)));
-    return [group, sum];
-  }));
-  /** 出発地と到着地のうち、遠いほうまでの距離 */
-  const reach = (group: number[]) => Math.max(...ends.map((p) => group.reduce((least, node) => Math.min(least, distance(at[node]!, p)), Infinity)));
-  // 航路は1本ずつ離れているので、両方の港に届くものを選ぶ
-  if (mode === 'ship') groups.sort((a, b) => reach(a) - reach(b));
-  else groups.sort((a, b) => lengths.get(b)! - lengths.get(a)!);
-  const usable = groups[0];
-  if (!usable || (mode === 'ship' && reach(usable) > PORT)) return undefined;
-  if (mode === 'train') {
-    // 全部の点を比べると大きな街では遅いので、GAP より広いマス目に分け、隣のマスまでを見る
-    const width = GAP / 111 / Math.cos((Math.min(85, Math.abs(via[0]![1]) + 5) * Math.PI) / 180);
-    const cell = ([lng, lat]: Position, right = 0, up = 0) => `${Math.floor(lng / width) + right}/${Math.floor(lat / (GAP / 111)) + up}`;
-    const cells = new Map<string, number[]>();
-    const place = (node: number) => {
-      const key = cell(at[node]!);
-      if (!cells.get(key)?.push(node)) cells.set(key, [node]);
-    };
-    usable.forEach(place);
-    const around = (p: Position) => [-1, 0, 1].flatMap((right) => [-1, 0, 1].flatMap((up) => cells.get(cell(p, right, up)) ?? []));
-    for (const group of groups.slice(1).filter((group) => lengths.get(group)! > PIECE * 2)) {
-      let gap: { length: number; from: number; to: number } | undefined;
-      for (const from of group) for (const to of around(at[from]!)) {
-        const length = distance(at[from]!, at[to]!);
-        if (length < (gap?.length ?? GAP)) gap = { length, from, to };
-      }
-      if (!gap) continue;
-      network.link(gap.from, gap.to, gap.length);
-      network.link(gap.to, gap.from, gap.length);
-      for (const node of group) {
-        usable.push(node);
-        place(node);
-      }
-    }
-  }
+    return sum;
+  };
+  const usable = groups.filter(({ reach }) => reach <= closest + REACH).map(({ group }) => ({ group, length: lengthOf(group) })).reduce((best, other) => (other.length > best.length ? other : best)).group;
 
   const nearest = (p: Position) => {
     let [best, least] = [usable[0]!, Infinity];
