@@ -12,6 +12,8 @@ import { Grid, type Box, type Point } from './grid';
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 /** 一番細かいタイル。店や細い道は、ここにしかない */
 const FINEST = 14;
+/** 道が入っている、一番粗いタイル */
+const COARSEST = 6;
 /** 1区間の道に使うタイルの数。長い移動ほど、粗いタイルにする */
 const ENOUGH = 60;
 /** 一度に頼む数 */
@@ -72,6 +74,15 @@ function along(via: Position[], mode: Mode): Bounds[] {
     for (let step = 0; step <= steps; step++) boxes.push(around([a[0] + ((b[0] - a[0]) * step) / steps, a[1] + ((b[1] - a[1]) * step) / steps], width));
   }
   return boxes;
+}
+
+/** 1区間に使うタイル。多すぎれば、粗くする */
+function coverOf(mode: Mode, via: Position[]) {
+  const boxes = along(via, mode);
+  for (let z = FINEST; ; z--) {
+    const tiles = unique(boxes.flatMap((box) => [...tilesIn(box, z)]));
+    if (tiles.length <= ENOUGH || z === COARSEST) return { z, tiles, boxes };
+  }
 }
 
 /** 線を、タイルの中の部分だけにする。タイルは隣と少し重なっているので、そのままつなぐと二重になる */
@@ -246,15 +257,13 @@ export function tileAtlas(): Atlas {
   };
 
   return {
+    prepare(mode, via) {
+      // 取れなければ、使うときにもう一度試す
+      for (const tile of coverOf(mode, via).tiles) load(tile).catch(() => {});
+    },
+
     async ways(mode, via) {
-      let z = FINEST;
-      const boxes = along(via, mode);
-      const cover = () => unique(boxes.flatMap((box) => [...tilesIn(box, z)]));
-      let tiles = cover();
-      while (tiles.length > ENOUGH && z > 6) {
-        z--;
-        tiles = cover();
-      }
+      const { z, tiles, boxes } = coverOf(mode, via);
       // タイルは帯よりずっと広いことがあるので、帯にかからない道は落とす
       const corners = ([west, south, east, north]: Bounds): Box => [project([west, north], z), project([east, south], z)];
       const band = new Grid<Bounds>(EXTENT);

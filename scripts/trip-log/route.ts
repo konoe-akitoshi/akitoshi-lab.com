@@ -25,7 +25,7 @@ const REACH = 0.08;
 const TOLERANCE = 0.05;
 const FAR = 0.5;
 const AVOID = 2;
-/** 道の点の間が長いと通ったかどうかを確かめられないので、この間隔（km）で点を足す */
+/** 道の点の間が長いと、乗り降りする所や線路の間をつなぐ所を選べないので、両端のまわりと線路には、この間隔（km）で点を足す */
 const STEP = 0.05;
 /** 測位がずれた点のために無理な往復をしないよう、この距離（km）の遠回りと引き換えに1点飛ばせる */
 const SKIP = 1;
@@ -119,18 +119,21 @@ class Network {
   #to: number[] = [];
   #cost: number[] = [];
   #from: number[] = [];
+  /** そのつながりのそばにある、記録の点の番号 */
+  #beside: (number[] | undefined)[] = [];
   add(p: Position) {
     this.#first.push(-1);
     return this.at.push(p) - 1;
   }
-  link(a: number, b: number, cost: number) {
+  link(a: number, b: number, cost: number, beside?: number[]) {
     this.#next.push(this.#first[a]!);
     this.#first[a] = this.#to.push(b) - 1;
     this.#cost.push(cost);
     this.#from.push(a);
+    this.#beside.push(beside);
   }
-  each(node: number, visit: (to: number, cost: number) => void) {
-    for (let i = this.#first[node]!; i >= 0; i = this.#next[i]!) visit(this.#to[i]!, this.#cost[i]!);
+  each(node: number, visit: (to: number, cost: number, beside?: number[]) => void) {
+    for (let i = this.#first[node]!; i >= 0; i = this.#next[i]!) visit(this.#to[i]!, this.#cost[i]!, this.#beside[i]);
   }
   /** 互いに行き来できる点の集まり。一方通行で出られない所や入れない所は、別の集まりになる */
   groups(): number[][] {
@@ -187,10 +190,8 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
   const numbers = new Map<number, number>();
   /** 一番通りやすい道の、1km あたりの重さ */
   let lightest = 1;
-  /** 点を足すのは、通ったかどうかや乗り降りを確かめる所のまわりだけ */
-  const fine = mode === 'train' ? STATION : REACH + STEP;
-  const parting = (i: number) => (i && i < via.length - 1 ? fine : STATION);
-  const near = nearby(via, Math.max(STATION * 2, TOLERANCE + FAR));
+  const near = nearby(via, TOLERANCE + FAR);
+  const ends = [via[0]!, via.at(-1)!];
   for (const { nodes, geometry, tags } of ways) {
     if (!geometry) continue;
     const kind = tags.highway ?? '';
@@ -209,19 +210,25 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
       let cost = length * weight;
       // 記録の線から離れた道は通りにくくする
       const middle: Position = [(there[0] + here[0]) / 2, (there[1] + here[1]) / 2];
-      const beside = near(middle);
+      // 長いつながりは、真ん中から遠い点のそばも通る
+      const beside = length < FAR ? near(middle) : via.keys();
+      const passing = new Set<number>();
       if (via.length > 2) {
         let off = FAR + TOLERANCE;
-        for (const i of beside) off = Math.min(off, toSegment(middle, via[i - 1]!, via[i]!));
+        for (const i of beside) {
+          if (i > 0) off = Math.min(off, toSegment(middle, via[i - 1]!, via[i]!));
+          for (const point of [i - 1, i]) if (point > 0 && point < via.length - 1) passing.add(point);
+        }
         cost *= 1 + (Math.max(0, off - TOLERANCE) / FAR) * AVOID;
       }
-      const close = (i: number) => toSegment(via[i]!, there, here) < parting(i);
-      const parts = length > STEP && (length > STATION ? via.some((_, i) => close(i)) : [...beside].some((i) => close(i - 1) || close(i))) ? Math.ceil(length / STEP) : 1;
+      const parts = length > STEP && (mode === 'train' || ends.some((p) => toSegment(p, there, here) < STATION)) ? Math.ceil(length / STEP) : 1;
       let previous = last;
       for (let part = 1; part <= parts; part++) {
         const next = part === parts ? node : network.add([there[0] + ((here[0] - there[0]) * part) / parts, there[1] + ((here[1] - there[1]) * part) / parts]);
-        network.link(previous, next, cost / parts);
-        if (!oneway) network.link(next, previous, cost / parts);
+        const points = [...passing].filter((i) => toSegment(via[i]!, at[previous]!, at[next]!) < REACH);
+        const beside = points.length ? points : undefined;
+        network.link(previous, next, cost / parts, beside);
+        if (!oneway) network.link(next, previous, cost / parts, beside);
         previous = next;
       }
     });
@@ -229,19 +236,19 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
 
   // 一番大きいつながりだけを使う
   const groups = network.groups();
+  /** つながりの長さ（km）。行きと帰りを別に数える */
+  const lengths = new Map(groups.map((group) => {
+    let sum = 0;
+    for (const node of group) network.each(node, (to) => (sum += distance(at[node]!, at[to]!)));
+    return [group, sum];
+  }));
   /** 出発地と到着地のうち、遠いほうまでの距離 */
-  const reach = (group: number[]) => Math.max(...[via[0]!, via.at(-1)!].map((p) => group.reduce((least, node) => Math.min(least, distance(at[node]!, p)), Infinity)));
+  const reach = (group: number[]) => Math.max(...ends.map((p) => group.reduce((least, node) => Math.min(least, distance(at[node]!, p)), Infinity)));
   // 航路は1本ずつ離れているので、両方の港に届くものを選ぶ
   if (mode === 'ship') groups.sort((a, b) => reach(a) - reach(b));
-  else groups.sort((a, b) => b.length - a.length);
+  else groups.sort((a, b) => lengths.get(b)! - lengths.get(a)!);
   const usable = groups[0];
   if (!usable || (mode === 'ship' && reach(usable) > PORT)) return undefined;
-  /** 線路の長さ。行きと帰りで2度数えるので、半分にする */
-  const lengthIn = (group: number[]) => {
-    let sum = 0;
-    for (const node of group) network.each(node, (to) => (sum += distance(at[node]!, at[to]!) / 2));
-    return sum;
-  };
   if (mode === 'train') {
     // 全部の点を比べると大きな街では遅いので、GAP より広いマス目に分け、隣のマスまでを見る
     const width = GAP / 111 / Math.cos((Math.min(85, Math.abs(via[0]![1]) + 5) * Math.PI) / 180);
@@ -253,7 +260,7 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
     };
     usable.forEach(place);
     const around = (p: Position) => [-1, 0, 1].flatMap((right) => [-1, 0, 1].flatMap((up) => cells.get(cell(p, right, up)) ?? []));
-    for (const group of groups.slice(1).filter((group) => lengthIn(group) > PIECE)) {
+    for (const group of groups.slice(1).filter((group) => lengths.get(group)! > PIECE * 2)) {
       let gap: { length: number; from: number; to: number } | undefined;
       for (const from of group) for (const to of around(at[from]!)) {
         const length = distance(at[from]!, at[to]!);
@@ -284,10 +291,19 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
     return new Map(usable.map((node) => [node, distance(at[node]!, p)] as const).filter(([node, far]) => node === near || far < STATION).map(([node, far]) => [node, far * WALK]));
   };
   const [boarding, leaving] = [platforms(via[0]!), platforms(via.at(-1)!)];
-  const points = via.slice(1, -1).filter((p) => nearest(p).far < REACH);
-  /** この場所まで来たとき、何個目の点まで通ったことになるか */
+  // 使えるつながりのそばにある点だけを、順に通る
+  const reachable = new Set<number>();
+  for (const node of usable) network.each(node, (_, __, beside) => beside?.forEach((i) => reachable.add(i)));
+  const order = [...reachable].sort((a, b) => a - b);
+  const points = order.map((i) => via[i]!);
+  /** この場所にいるとき、何個目の点まで通ったことになるか */
   const passed = (node: number, count: number) => {
     while (count < points.length && distance(at[node]!, points[count]!) < REACH) count++;
+    return count;
+  };
+  /** つながりを1つ進んだとき、何個目の点まで通ったことになるか */
+  const along = (beside: number[] | undefined, count: number) => {
+    while (beside?.includes(order[count]!)) count++;
     return count;
   };
 
@@ -304,32 +320,42 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
   for (let i = points.length - 1; i >= 0; i--) rest[i] = left(points[i]!, i + 1, REACH);
 
   // 「今いる場所」と「通った点の数」の組で、一番安い道を探す
-  const states: { node: number; count: number; cost: number; from: number }[] = [];
-  /** その場所に、今までに来た組 */
-  const visited = new Map<number, number[]>();
+  const [nodes, counts, costs, froms]: number[][] = [[], [], [], []];
+  /** その場所に来た組を、新しいものから順にたどる */
+  const newest = new Int32Array(at.length).fill(-1);
+  const older: number[] = [];
+  /** もっと多くの点を、もっと安く通って来た組があるか。あれば、調べても無駄 */
+  const beaten = (node: number, count: number, cost: number) => {
+    for (let id = newest[node]!; id >= 0; id = older[id]!) if (counts[id]! >= count && costs[id]! < cost) return true;
+    return false;
+  };
   const queue = new Queue();
   const visit = (cost: number, node: number, count: number, from: number) => {
-    const here = visited.get(node) ?? visited.set(node, []).get(node)!;
-    // もっと多くの点を、もっと安く通って来ているなら、調べても無駄
-    if (here.some((id) => states[id]!.count >= count && states[id]!.cost <= cost)) return;
-    here.push(states.push({ node, count, cost, from }) - 1);
-    queue.push(cost + left(at[node]!, count, 0), states.length - 1);
+    // 同じ重さの組を何度も入れないよう、計算の誤差のぶんだけ厳しく比べる
+    if (beaten(node, count, cost + 1e-9)) return;
+    const id = nodes.push(node) - 1;
+    counts.push(count);
+    costs.push(cost);
+    froms.push(from);
+    older.push(newest[node]!);
+    newest[node] = id;
+    queue.push(cost + left(at[node]!, count, 0), id);
   };
   for (const [node, walk] of boarding) visit(walk, node, passed(node, 0), -1);
   /** 着いた組と、降りて歩く分まで入れた重さ */
   let arrived: { id: number; cost: number } | undefined;
   while (queue.size) {
     const id = queue.pop();
-    const { node, count, cost } = states[id]!;
+    const [node, count, cost] = [nodes[id]!, counts[id]!, costs[id]!];
     if (arrived && cost + left(at[node]!, count, 0) >= arrived.cost) break;
-    if (visited.get(node)!.some((other) => other !== id && states[other]!.count >= count && states[other]!.cost < cost)) continue;
+    if (beaten(node, count, cost)) continue;
     if (count === points.length && leaving.has(node) && cost + leaving.get(node)! < (arrived?.cost ?? Infinity)) arrived = { id, cost: cost + leaving.get(node)! };
     if (count < points.length) visit(cost + SKIP, node, passed(node, count + 1), id);
-    network.each(node, (to, length) => visit(cost + length, to, passed(to, count), id));
+    network.each(node, (to, length, beside) => visit(cost + length, to, along(beside, count), id));
   }
   if (!arrived) return undefined;
   const path: Position[] = [];
-  for (let id = arrived.id; id >= 0; id = states[id]!.from) path.push(at[states[id]!.node]!);
+  for (let id = arrived.id; id >= 0; id = froms[id]!) path.push(at[nodes[id]!]!);
   return path.reverse();
 }
 

@@ -205,19 +205,24 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
   const places = await namePlaces(outside, atlas);
   const placeOf = (edge: Edge): Place => (edge.home ? station! : places[outside.indexOf(edge)]!);
 
-  const legs: Leg[] = [];
-  const checks: Log['checks'] = [];
-  for (const [i, move] of moves.entries()) {
+  // どこを通るかを先に全部決め、必要な地図をまとめて頼む
+  const plans = moves.flatMap((move, i) => {
     const [from, to] = edges[i]!.map(placeOf) as [Place, Place];
     if (home && edges[i]!.some((edge) => edge.home)) {
       // 自宅と最寄りの駅の間は、載せない
-      if (distance(from.at, to.at) < HOME_RADIUS) continue;
+      if (distance(from.at, to.at) < HOME_RADIUS) return [];
       move.points = move.points.filter(({ at }) => distance(home.at, at) > distance(home.at, station!.at));
       move.notes.push('自宅側は、最寄りの駅から始まる（終わる）形にした');
     }
+    return [{ i, move, from, to, via: passed(move, from.at, to.at) }];
+  });
+  for (const { move, via } of plans) if (move.mode !== 'plane') atlas.prepare?.(move.mode, via);
+
+  const legs: Leg[] = [];
+  const checks: Log['checks'] = [];
+  for (const { i, move, from, to, via } of plans) {
     const { mode, start, end, notes } = move;
     const track = mode === 'ship' ? move.points : undefined;
-    const via = passed(move, from.at, to.at);
     const drawn = await draw({ mode, via, start, end, track }, atlas);
     const { km, note, check } = measure(move.km, drawn, distance(from.at, to.at));
     if (note) notes.push(note);

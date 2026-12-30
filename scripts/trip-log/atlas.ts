@@ -20,6 +20,8 @@ export interface Spot {
 type Search<F extends (at: any) => unknown> = (at: Omit<Parameters<F>[0], 'cache'>) => ReturnType<F>;
 
 export interface Atlas {
+  /** あとで ways を頼むことを、先に伝える。まとめて取っておける地図だけが持つ */
+  prepare?(mode: Mode, via: Position[]): void;
   /** via のまわりの、その手段で通れる道 */
   ways(mode: Mode, via: Position[]): Promise<Way[]>;
   /** 立ち寄った所のまわりの、名前のある場所。前後の移動の手段に合う乗り場も含める */
