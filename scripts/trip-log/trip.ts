@@ -1,5 +1,6 @@
 // タイムラインの記録から、旅のログの移動を作る。人もAIも挟まず、同じ記録からはいつも同じ形になる。
 // 記録だけでは決まらないこと（バスか車か、店の名前の決め手など）は、決めた値と一緒に「確かめること」として返す
+import type { Atlas } from './atlas';
 import { namePlaces, nearestStation, type Place, type Stop } from './places';
 import { draw, type Drawn } from './route';
 import { distance, minutes, round, type Fix, type Mode, type Position } from './geo';
@@ -174,7 +175,8 @@ function measure(recorded: number, drawn: Drawn | undefined, straight: number) {
   return { km: recorded, check: `線（${round(drawn.km)}km）が、記録（${round(recorded)}km）より長い。遠回りしているかもしれない` };
 }
 
-export async function buildLog({ stays, trips, cars, track, homes }: Records, cache: string): Promise<Log> {
+/** onLeg は、1区間できるたびに呼ばれる。done は、載せなかったものも含めて済んだ数 */
+export async function buildLog({ stays, trips, cars, track, homes }: Records, atlas: Atlas, onLeg?: (leg: Leg, done: number, all: number) => void): Promise<Log> {
   const nearHome = (p: Position) => homes.some((home) => distance(home, p) < HOME_RADIUS);
   const stayBetween = (from?: string, to?: string) =>
     (from ? stays : stays.toReversed()).find((stay) => (!from || minutes(from, stay.start) >= 0) && (!to || minutes(stay.end, to) >= 0));
@@ -197,10 +199,10 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, ca
 
   // 自宅は、最寄りの駅に置き換える。自宅の位置は、地名を調べるときも外へ送らない
   const home = edges.flat().find((edge) => edge.home);
-  const station = home && (await nearestStation(home.at, cache));
+  const station = home && (await nearestStation(home.at, atlas));
   if (home && !station) throw new Error('自宅の最寄りの駅が見つかりません。自宅にかからない期間を指定してください');
   const outside = edges.flat().filter((edge) => !edge.home);
-  const places = await namePlaces(outside, cache);
+  const places = await namePlaces(outside, atlas);
   const placeOf = (edge: Edge): Place => (edge.home ? station! : places[outside.indexOf(edge)]!);
 
   const legs: Leg[] = [];
@@ -216,7 +218,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, ca
     const { mode, start, end, notes } = move;
     const track = mode === 'ship' ? move.points : undefined;
     const via = passed(move, from.at, to.at);
-    const drawn = await draw({ mode, via, start, end, track }, cache);
+    const drawn = await draw({ mode, via, start, end, track }, atlas);
     const { km, note, check } = measure(move.km, drawn, distance(from.at, to.at));
     if (note) notes.push(note);
 
@@ -239,6 +241,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, ca
       ...(drawn?.flight && { flight: drawn.flight }), ...(drawn?.borrowed && { borrowed: drawn.borrowed }),
       ...(notes.length && { note: notes.join('。') }), via, ...(track && { track }), path: drawn?.path ?? via,
     });
+    onLeg?.(legs.at(-1)!, i + 1, moves.length);
   }
   return { legs, checks };
 }

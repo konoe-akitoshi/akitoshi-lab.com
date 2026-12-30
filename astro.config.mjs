@@ -16,7 +16,8 @@ export default defineConfig({
   site: "https://akitoshi-lab.com",
   integrations: [
     UnoCSS(),
-    sitemap(),
+    // 検索に載せないページ
+    sitemap({ filter: (page) => !new URL(page).pathname.startsWith('/lab/') }),
     svelte(),
     watchEmbeds(),
     // ビルド後の HTML を処理するので最後に置く

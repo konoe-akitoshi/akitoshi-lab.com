@@ -8,7 +8,8 @@
 // もうある timeline.geojson は、人が直した所を消さないよう、書き換えない。記事の名前を省くと、画面に出すだけにする。
 // 元のファイルには自宅も入っているので、リポジトリには置かない
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { buildLog, readGoogle, toGeoJSON } from './trip-log';
+import { buildLog, openGoogle, toGeoJSON } from './trip-log';
+import { overpassAtlas } from './trip-log/overpass';
 
 const [file, from, to, slug] = process.argv.slice(2);
 if (!file || !from || !to) {
@@ -21,7 +22,7 @@ if (output && existsSync(output)) {
   process.exit(1);
 }
 
-const { legs, checks } = await buildLog(readGoogle(readFileSync(file, 'utf8'), from, to), 'node_modules/.cache/timeline');
+const { legs, checks } = await buildLog(openGoogle(readFileSync(file, 'utf8'))(from, to), overpassAtlas('node_modules/.cache/timeline'));
 const text = toGeoJSON(legs);
 if (output) writeFileSync(output, text);
 else process.stdout.write(text);

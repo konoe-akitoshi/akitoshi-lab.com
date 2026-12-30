@@ -1,31 +1,16 @@
 // 移動の1区間の線を、実際の道、線路、航路、飛行機の航跡に沿って引く。
 //
 // via（通った所。最初が出発地、最後が到着地）を順に通る道を、OpenStreetMap から選ぶ。
-// 飛行機は、その日のその便の航跡を使い、なければ最近の便の航跡を借りる（flight.ts）。
+// 飛行機は、その日のその便の航跡を使い、なければ最近の便の航跡を借りる（flight.ts。航跡を引ける地図のときだけ）。
 // 船は、定期航路をスマホの記録に合わせてずらす（ferry.ts）。なければ、飛行機は最短の道で、船は via を直線で結ぶ。
 import { followFerry } from './ferry';
-import { findFlight, findUsual } from './flight';
-import { overpass, type Way } from './overpass';
+import { PREMISES, type Atlas, type Way } from './atlas';
 import { distance, greatCircle, toSegment, unwrap, type Fix, type Mode, type Position } from './geo';
 
-const roads = (names: string) => `way[highway~"^(${names})$"]`;
-const driving = roads('motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|tertiary');
-const cycling = roads('trunk|primary|secondary|tertiary|unclassified|residential|cycleway');
-/** 手段ごとに使う道。飛行機は道ではなく、その日の航跡を探す */
-const WAYS: Partial<Record<Mode, string>> = {
-  walk: roads('trunk|primary|secondary|tertiary|unclassified|residential|cycleway|footway|pedestrian|path|steps|track'),
-  bike: cycling,
-  bus: driving,
-  car: driving,
-  taxi: driving,
-  train: 'way[railway~"^(rail|subway|light_rail|tram|narrow_gauge)$"]',
-  ship: 'way[route=ferry]',
-};
+/** 一方通行に従うもの */
+const DRIVING = new Set<Mode>(['bus', 'car', 'taxi']);
 /** 航路の端がこれより港から離れていたら、別の港の航路とみなす（km） */
 const PORT = 3;
-/** 出発地と到着地のまわりだけで使う、駅前や空港の構内の道 */
-const PREMISES = 'service|footway|pedestrian';
-const PREMISES_RADIUS = 900;
 /** 通りやすさ。小さいほど選ばれやすい */
 const WEIGHTS: Partial<Record<Mode, Record<string, number>>> = {
   bike: { residential: 1.25, unclassified: 1.1 },
@@ -41,6 +26,9 @@ const STEP = 0.05;
 const SKIP = 1;
 /** 線路のデータの欠けは、これより短ければ直線でつなぐ（km） */
 const GAP = 1.5;
+/** 大きな駅では路線ごとに線路が離れているので、駅からこの距離（km）までの、どの線路からでも乗り降りできる。離れた分は、道のりの WALK 倍に数える */
+const STATION = 0.5;
+const WALK = 3;
 
 export const lengthOf = (path: Position[]) => path.reduce((sum, p, i) => (i ? sum + distance(path[i - 1]!, p) : 0), 0);
 export const toLine = (p: Position, path: Position[]) => {
@@ -57,16 +45,6 @@ const thin = (path: Position[], tolerance = 0.006): Position[] => {
   }
   return far > tolerance ? [...thin(path.slice(0, at + 1)).slice(0, -1), ...thin(path.slice(at))] : [path[0]!, path.at(-1)!];
 };
-
-/** まわりの道を取ってくる */
-function fetchWays(mode: Mode, via: Position[], cache: string): Promise<Way[]> {
-  const [lngs, lats] = [via.map((p) => p[0]), via.map((p) => p[1])];
-  const margin = 0.03;
-  const box = [Math.min(...lats) - margin, Math.min(...lngs) - margin, Math.max(...lats) + margin, Math.max(...lngs) + margin].map((n) => n.toFixed(2));
-  const around = mode === 'train' || mode === 'ship' ? [] : [via[0]!, via.at(-1)!].map(([lng, lat]) => `${roads(PREMISES)}[access!=private](around:${PREMISES_RADIUS},${lat},${lng});`);
-  const query = `[out:json][timeout:60];(${WAYS[mode]}(${box});${around.join('')});out body geom;`;
-  return overpass(query, cache);
-}
 
 /** 小さい順に取り出せる入れ物 */
 class Queue<T> {
@@ -112,8 +90,8 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
   for (const { nodes, geometry, tags } of ways) {
     if (!geometry) continue;
     const kind = tags.highway ?? '';
-    const oneway = WAYS[mode] === driving && (tags.oneway === 'yes' || kind === 'motorway');
-    const premises = mode === 'train' ? (tags.service ? 3 : 1) : mode !== 'walk' && new RegExp(`^(${PREMISES})$`).test(kind) ? 1.6 : 1;
+    const oneway = DRIVING.has(mode) && (tags.oneway === 'yes' || (kind === 'motorway' && tags.oneway !== 'no'));
+    const premises = mode === 'train' ? (tags.service ? 3 : 1) : mode !== 'walk' && PREMISES.test(kind) ? 1.6 : 1;
     nodes.forEach((node, i) => {
       const here: Position = [geometry[i]!.lon, geometry[i]!.lat];
       at.set(node, here);
@@ -186,6 +164,9 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
 
   const nearest = (p: Position) => [...network].reduce((best, node) => (distance(at.get(node)!, p) < distance(at.get(best)!, p) ? node : best));
   const [start, goal] = [nearest(via[0]!), nearest(via.at(-1)!)];
+  /** 乗り降りできる点と、そこまで歩く重さ */
+  const platforms = (p: Position, near: number) => new Map(mode === 'train' ? [...network].map((node) => [node, distance(at.get(node)!, p)] as const).filter(([node, far]) => node === near || far < STATION).map(([node, far]) => [node, far * WALK]) : [[near, 0]]);
+  const [boarding, leaving] = [platforms(via[0]!, start), platforms(via.at(-1)!, goal)];
   const points = via.slice(1, -1).filter((p) => distance(at.get(nearest(p))!, p) < REACH);
   /** この場所まで来たとき、何個目の点まで通ったことになるか */
   const passed = (node: number, count: number) => {
@@ -205,16 +186,19 @@ function findRoute(ways: Way[], mode: Mode, via: Position[]): Position[] | undef
     if (from) previous.set(id, from);
     queue.push(cost, { node, count });
   };
-  visit(0, start, passed(start, 0));
+  for (const [node, walk] of boarding) visit(walk, node, passed(node, 0));
+  /** 着いたことを表す、地図にない点 */
+  const ARRIVED = NaN;
   while (queue.size) {
     const { cost, value: { node, count } } = queue.pop();
     const id = key(node, count);
     if (cost > costs.get(id)!) continue;
-    if (node === goal && count === points.length) {
+    if (Number.isNaN(node)) {
       const path: Position[] = [];
-      for (let step: string | undefined = id; step; step = previous.get(step)) path.unshift(at.get(Number(step.split('/')[0]))!);
+      for (let step = previous.get(id); step; step = previous.get(step)) path.unshift(at.get(Number(step.split('/')[0]))!);
       return path;
     }
+    if (count === points.length && leaving.has(node)) visit(cost + leaving.get(node)!, ARRIVED, count, id);
     if (count < points.length) visit(cost + SKIP, node, passed(node, count + 1), id);
     for (const [next, length] of links.get(node)!) visit(cost + length, next, passed(next, count), id);
   }
@@ -245,32 +229,33 @@ export interface Drawn {
   how: string;
 }
 
-async function choose({ mode, via, start, end, flight, track = [] }: Move, cache: string): Promise<Pick<Drawn, 'how' | 'flight' | 'borrowed'> & { route?: Position[] }> {
+async function choose({ mode, via, start, end, flight, track = [] }: Move, atlas: Atlas): Promise<Pick<Drawn, 'how' | 'flight' | 'borrowed'> & { route?: Position[] }> {
   const ends: [Position, Position] = [via[0]!, via.at(-1)!];
   if (mode === 'plane') {
-    const at = { from: ends[0], to: ends[1], start, end, cache };
-    const found = await findFlight({ ...at, flight });
+    if (!atlas.flights) return { route: greatCircle(...ends), flight, how: '最短の道で結んだ' };
+    const at = { from: ends[0], to: ends[1], start, end };
+    const found = await atlas.flights.find({ ...at, flight });
     const name = found?.flight ?? flight;
     const others = found?.others.length ? `。次に近い便: ${found.others.slice(0, 3).join('、')}` : '';
     if (found?.path) return { route: found.path, flight: name, how: `${name} のその日の航跡（${Math.round(found.coverage * 100)}%）${others}` };
     const lack = found ? `${name} の記録が途切れているので（${Math.round(found.coverage * 100)}%）` : `${name ?? '合う便'}の記録がないので`;
-    const usual = await findUsual(at);
+    const usual = await atlas.flights.usual(at);
     if (!usual) return { route: greatCircle(...ends), flight: name, how: `${lack}、最短の道で結んだ。同じ区間の最近の便も見つからない${others}` };
     const borrowed = { flight: usual.flight, date: usual.date };
     return { route: usual.path, flight: name, borrowed, how: `${lack}、最近の ${usual.compared}便から選んだ ${usual.date} の ${usual.flight} の航跡${others}` };
   }
   if (mode === 'ship') {
-    const scheduled = findRoute(await fetchWays(mode, ends, cache), mode, ends);
+    const scheduled = findRoute(await atlas.ways(mode, ends), mode, ends);
     if (!scheduled) return { route: via, how: '定期航路がないので、via を直線で結んだ' };
-    const { route, used } = await followFerry(scheduled, track, start, end, cache);
+    const { route, used } = await followFerry(scheduled, track, start, end, atlas);
     return { route: [ends[0], ...route, ends[1]], how: `定期航路（スマホの記録 ${track.length}点のうち ${used}点に合わせた）` };
   }
-  return { route: findRoute(await fetchWays(mode, via, cache), mode, via), how: '' };
+  return { route: findRoute(await atlas.ways(mode, via), mode, via), how: '' };
 }
 
 /** 1区間の線を引く。道がつながらなければ undefined */
-export async function draw(move: Move, cache: string): Promise<Drawn | undefined> {
-  const { route, ...rest } = await choose(move, cache);
+export async function draw(move: Move, atlas: Atlas): Promise<Drawn | undefined> {
+  const { route, ...rest } = await choose(move, atlas);
   if (!route) return undefined;
   // 飛行機と船は長く、細かい揺れは見えないので、点を多めに減らす
   const path = thin(unwrap(route), move.mode === 'plane' || move.mode === 'ship' ? 0.05 : undefined).map((p) => p.map((n) => Number(n.toFixed(5))) as Position);

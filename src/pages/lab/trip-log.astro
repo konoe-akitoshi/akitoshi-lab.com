@@ -1,0 +1,13 @@
+---
+import TripLog from '../../components/trip-log/TripLog.svelte';
+import Layout from '../../layouts/Layout.astro';
+
+// タイムラインの補正（scripts/trip-log）を試すページ。どこからもリンクせず、検索にもサイトマップにも載せない
+---
+
+<Layout title="タイムラインの補正 | Akitoshi Lab." description="Google マップのタイムラインの途切れた記録を、実際の道や線路に沿った旅のログに直します。" useFooter={false} useMainWrapper={false}>
+  <meta slot="preload" name="robots" content="noindex" />
+  <main>
+    <TripLog client:load sample="/lab/trip-log-sample.json" />
+  </main>
+</Layout>

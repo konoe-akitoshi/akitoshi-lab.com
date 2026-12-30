@@ -1,0 +1,9 @@
+/* 紙に刷ったような地図の色。道筋と写真が主役なので抑える。live/paper.ts がここから読む */
+.paper {
+  --land: #f3ead7;
+  --wood: #e3dfc0;
+  --sea: #a9c4c3;
+  --coast: #4d6466;
+  --road: #dfd0b2;
+  --rail: #9c8f78;
+}

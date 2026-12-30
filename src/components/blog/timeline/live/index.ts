@@ -1,45 +1,18 @@
-import * as maplibregl from 'maplibre-gl';
 import stylesheet from 'maplibre-gl/dist/maplibre-gl.css?url';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { Leg, Position } from '../data';
 import { modes } from '../modes';
+import { maplibregl, paletteOf, styleOf, type Palette } from './paper';
 import { placePhotos } from './photos';
 import { element, overlap, pointsAlong, type Box, type LiveData } from './shared';
 import { focusOf } from '../focus';
 
-maplibregl.setWorkerUrl(workerUrl);
-
 // 動く地図。TimelineMap.astro から、触ろうとしたときに読み込まれる。
 // データは /blog/<記事>/timeline.json（src/pages/blog/[slug]/timeline.json.ts）
 
-const TILES = 'https://tiles.openfreemap.org/planet';
 /** これより寄らない。短い移動でも、まわりの様子が分かるようにする */
 const NEAREST = 12;
 /** 外の地図をこの時間（ms）まで待つ */
 const PATIENCE = 5000;
-
-/** 地図の色。TimelineMap.astro の CSS に書いてあるものを使う */
-const paletteOf = (box: HTMLElement) => {
-  const css = getComputedStyle(box);
-  const color = (name: string) => css.getPropertyValue(`--${name}`).trim();
-  return { land: color('land'), wood: color('wood'), sea: color('sea'), coast: color('coast'), road: color('road'), rail: color('rail') };
-};
-type Palette = ReturnType<typeof paletteOf>;
-
-/** 道筋と写真が主役なので、地図の地名は出さない */
-const styleOf = (paper: Palette): maplibregl.StyleSpecification => ({
-  version: 8,
-  sources: { map: { type: 'vector', url: TILES } },
-  layers: [
-    { id: 'land', type: 'background', paint: { 'background-color': paper.land } },
-    { id: 'wood', type: 'fill', source: 'map', 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': paper.wood } },
-    { id: 'river', type: 'line', source: 'map', 'source-layer': 'waterway', paint: { 'line-color': paper.sea } },
-    { id: 'water', type: 'fill', source: 'map', 'source-layer': 'water', paint: { 'fill-color': paper.sea } },
-    { id: 'coast', type: 'line', source: 'map', 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'line-color': paper.coast, 'line-width': 0.8 } },
-    { id: 'road', type: 'line', source: 'map', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], paint: { 'line-color': paper.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 12, 3] } },
-    { id: 'rail', type: 'line', source: 'map', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': paper.rail } },
-  ],
-});
 
 /** 地図の端に残す幅。ボタンと出典の実際の大きさから決める */
 const paddingOf = (box: HTMLElement) => {

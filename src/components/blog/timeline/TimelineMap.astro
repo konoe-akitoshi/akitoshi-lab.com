@@ -1,4 +1,5 @@
 ---
+import './paper.css';
 import type { TimelineData } from './data';
 
 // 地図。最初は静止画だけを出し、触ろうとしたときに動く地図（live/）を読み込んで差し替える。
@@ -13,7 +14,7 @@ const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
 ---
 
 <!-- 高さは時刻の並びにそろえる。画面より長い日だけ画面の高さで止め、読み進めても付いてくる（目次と同じ位置） -->
-<div class="map relative h-75 rounded-md overflow-hidden sm:sticky sm:top-$below-header sm:self-stretch sm:h-auto sm:min-h-85 sm:max-h-[calc(100svh-var(--below-header)-2rem)]" data-map>
+<div class="map paper relative h-75 rounded-md overflow-hidden sm:sticky sm:top-$below-header sm:self-stretch sm:h-auto sm:min-h-85 sm:max-h-[calc(100svh-var(--below-header)-2rem)]" data-map>
   {still && (
     <picture>
       <source media="(width < 40rem)" srcset={still.narrow.src} width={still.narrow.width} height={still.narrow.height} />
@@ -32,13 +33,6 @@ const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
 
 <style is:global>
   .map {
-    /* 紙に刷ったような色。道筋と写真が主役なので抑える。動く地図（live/）もここから読む */
-    --land: #f3ead7;
-    --wood: #e3dfc0;
-    --sea: #a9c4c3;
-    --coast: #4d6466;
-    --road: #dfd0b2;
-    --rail: #9c8f78;
     /* 地図の端から、ボタンや全体図までの間 */
     --edge: 0.625rem;
     container-type: inline-size;

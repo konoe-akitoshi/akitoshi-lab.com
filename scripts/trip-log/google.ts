@@ -14,24 +14,51 @@ const position = (text: string): Position => {
 /** 秒より細かい所を落とす。時差は残す */
 const tidy = (time: string) => time.replace(/\.\d+/, '');
 
-/** 期間（現地の時刻）にかかる記録を取り出す。自宅と、車を戻したかどうかは、期間の外の記録からも探す */
-export function readGoogle(json: string, from: string, to: string): Records {
-  const { semanticSegments } = JSON.parse(json);
-  const segments = semanticSegments.filter(({ startTime, endTime }: any) => endTime >= from && startTime <= to);
-  const homes = semanticSegments.filter(({ visit }: any) => /HOME/.test(visit?.topCandidate?.semanticType ?? '')).map(({ visit }: any) => position(visit.topCandidate.placeLocation.latLng));
-  const stays = segments
-    // 大きな施設の中の細かい滞在（hierarchyLevel 1 以上）は、外側の滞在と重なる
-    .filter(({ visit }: any) => visit?.topCandidate?.placeLocation && !visit.hierarchyLevel)
-    .map(({ startTime, endTime, visit: { topCandidate } }: any) => ({ start: tidy(startTime), end: tidy(endTime), at: position(topCandidate.placeLocation.latLng), id: topCandidate.placeId }));
-  const tripsIn = (all: any[]): Trip[] => all
-    .filter(({ activity }) => activity)
-    .map(({ startTime, endTime, activity }) => ({
-      start: tidy(startTime), end: tidy(endTime), mode: MODES[activity.topCandidate.type] ?? 'car', kind: activity.topCandidate.type,
-      from: position(activity.start.latLng), to: position(activity.end.latLng), km: activity.distanceMeters / 1000,
-    }));
-  const trips = tripsIn(segments);
+/** 時差を保ったまま、分を足す */
+const later = (time: string, by: number) => {
+  const zone = time.match(/(Z|[+-]\d{2}:\d{2})$/)?.[0] ?? 'Z';
+  const shift = zone === 'Z' ? 0 : (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4)));
+  return new Date(Date.parse(time) + (by + shift) * 60_000).toISOString().slice(0, 19) + zone;
+};
+/** iPhone の書き出しは並びも名前も違うので、Android の形にそろえる */
+const fromIPhone = ({ startTime, endTime, visit, activity, timelinePath }: any) => ({
+  startTime,
+  endTime,
+  ...(visit?.topCandidate?.placeLocation && { visit: { hierarchyLevel: Number(visit.hierarchyLevel ?? 0), topCandidate: { ...visit.topCandidate, placeId: visit.topCandidate.placeID, placeLocation: { latLng: visit.topCandidate.placeLocation } } } }),
+  ...(activity?.start && activity.end && { activity: { start: { latLng: activity.start }, end: { latLng: activity.end }, distanceMeters: Number(activity.distanceMeters), topCandidate: { type: String(activity.topCandidate?.type).toUpperCase().replaceAll(' ', '_') } } }),
+  ...(timelinePath && { timelinePath: timelinePath.map(({ point, durationMinutesOffsetFromStartTime }: any) => ({ point, time: later(startTime, Number(durationMinutesOffsetFromStartTime)) })) }),
+});
+
+function segmentsOf(json: string): any[] {
+  const data = JSON.parse(json);
+  if (Array.isArray(data?.semanticSegments)) return data.semanticSegments;
+  if (Array.isArray(data) && data.some((item) => item?.startTime && (item.visit || item.activity || item.timelinePath))) return data.map(fromIPhone);
+  throw new Error('Google マップのタイムラインの書き出しではないようです');
+}
+
+const tripsIn = (segments: any[]): Trip[] => segments
+  .filter(({ activity }) => activity?.start?.latLng && activity.end?.latLng)
+  .map(({ startTime, endTime, activity }) => ({
+    start: tidy(startTime), end: tidy(endTime), mode: MODES[activity.topCandidate.type] ?? 'car', kind: activity.topCandidate.type,
+    from: position(activity.start.latLng), to: position(activity.end.latLng), km: activity.distanceMeters / 1000,
+  }));
+
+/**
+ * 書き出しを読む。返ってくる関数に期間（現地の時刻）を渡すと、それにかかる記録を取り出す。
+ * 自宅と、車を戻したかどうかは、期間の外の記録からも探す
+ */
+export function openGoogle(json: string): (from: string, to: string) => Records {
+  const all = segmentsOf(json);
+  const homes = [...new Set(all.filter(({ visit }) => /HOME/i.test(visit?.topCandidate?.semanticType ?? '') && visit.topCandidate.placeLocation).map(({ visit }): string => visit.topCandidate.placeLocation.latLng))].map(position);
   // バイクは運転する人しか乗らないので、バスと間違えない。種類の分からないものも、車のままにする
-  const cars = tripsIn(semanticSegments).filter(({ kind }) => kind === 'IN_PASSENGER_VEHICLE');
-  const track = segments.flatMap(({ timelinePath = [] }: any) => timelinePath).map(({ time, point }: any) => ({ time: tidy(time), at: position(point) }));
-  return { stays, trips, cars, track, homes };
+  const cars = tripsIn(all).filter(({ kind }) => kind === 'IN_PASSENGER_VEHICLE');
+  return (from, to) => {
+    const segments = all.filter(({ startTime, endTime }) => endTime >= from && startTime <= to);
+    const stays = segments
+      // 大きな施設の中の細かい滞在（hierarchyLevel 1 以上）は、外側の滞在と重なる
+      .filter(({ visit }) => visit?.topCandidate?.placeLocation && !visit.hierarchyLevel)
+      .map(({ startTime, endTime, visit: { topCandidate } }) => ({ start: tidy(startTime), end: tidy(endTime), at: position(topCandidate.placeLocation.latLng), id: topCandidate.placeId }));
+    const track = segments.flatMap(({ timelinePath = [] }) => timelinePath).map(({ time, point }) => ({ time: tidy(time), at: position(point) }));
+    return { stays, trips: tripsIn(segments), cars, track, homes };
+  };
 }

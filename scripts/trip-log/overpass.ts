@@ -1,19 +1,50 @@
-// OpenStreetMap から、道や海岸線を取ってくる。線を引く所と、地名を調べる所で使う
+// OpenStreetMap を条件で検索できるサーバー（Overpass）を、地図として使う。手元で少しずつ作るとき用。
+// 無料の借り物で大勢では使えないので、画面から使うときは tiles.ts にする。取ってきたものは cache のフォルダに残す
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { NEARBY, PREMISES_RADIUS, ROADS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
+import { findFlight, findUsual } from './flight';
+import type { Mode, Position } from './geo';
 
-export interface Way {
-  nodes: number[];
-  geometry?: { lat: number; lon: number }[];
-  tags: Record<string, string>;
-}
-/** 名前のある場所。広いものは bounds、点は lat と lon に位置がある */
-export interface Spot {
-  lat?: number;
-  lon?: number;
-  bounds?: { minlat: number; minlon: number; maxlat: number; maxlon: number };
-  tags: Record<string, string>;
-}
+/** 乗り場の条件 */
+const TERMINALS: Partial<Record<Mode, string>> = {
+  plane: 'nwr[aeroway=aerodrome][name]',
+  ship: 'nwr[amenity=ferry_terminal][name]',
+  train: 'node[railway~"^(station|halt)$"][name]',
+  bus: 'node[highway=bus_stop][name]',
+};
+const SPOTS = ['amenity', 'shop', 'tourism', 'leisure', 'historic', 'railway', 'aeroway', 'man_made', 'natural'].map((key) => `nwr[${key}][name]`);
+const roads = (names: string) => `way[highway~"^(${names})$"]`;
+
+/** cache は、取ってきたものを残すフォルダ */
+export const overpassAtlas = (cache: string): Atlas => ({
+  ways(mode, via) {
+    const [lngs, lats] = [via.map((p) => p[0]), via.map((p) => p[1])];
+    const margin = 0.03;
+    const box = [Math.min(...lats) - margin, Math.min(...lngs) - margin, Math.max(...lats) + margin, Math.max(...lngs) + margin].map((n) => n.toFixed(2));
+    const lines = mode === 'train' ? 'way[railway~"^(rail|subway|light_rail|tram|narrow_gauge)$"]' : mode === 'ship' ? 'way[route=ferry]' : roads(ROADS[mode]!);
+    const around = mode === 'train' || mode === 'ship' ? [] : [via[0]!, via.at(-1)!].map(([lng, lat]) => `${roads('service|footway|pedestrian')}[access!=private](around:${PREMISES_RADIUS},${lat},${lng});`);
+    return overpass(`[out:json][timeout:60];(${lines}(${box});${around.join('')});out body geom;`, cache);
+  },
+  spots(stops) {
+    const around = ([lng, lat]: Position, radius: number) => `(around:${radius},${lat},${lng});`;
+    const parts = stops.flatMap(({ at, modes }) => [
+      ...Object.entries(TERMINALS).filter(([mode]) => modes.includes(mode as Mode)).map(([mode, filter]) => filter + around(at, TERMINAL_RADIUS[mode as Mode]!)),
+      ...SPOTS.map((filter) => filter + around(at, NEARBY)),
+    ]);
+    return overpass<Spot>(`[out:json][timeout:60];(${[...new Set(parts)].join('')});out body bb qt;`, cache);
+  },
+  stations(home) {
+    // 約20km 四方
+    const [west, south] = home.map((n) => Math.floor(n * 10) / 10) as Position;
+    return overpass<Spot>(`[out:json][timeout:60];node[railway=station][name](${(south - 0.05).toFixed(2)},${(west - 0.05).toFixed(2)},${(south + 0.15).toFixed(2)},${(west + 0.15).toFixed(2)});out body;`, cache);
+  },
+  coast(points, radius) {
+    const spots = new Set(points.map((p) => `way[natural=coastline](around:${radius * 1000},${p[1].toFixed(2)},${p[0].toFixed(2)});`));
+    return overpass(`[out:json][timeout:60];(${[...spots].join('')});out geom;`, cache);
+  },
+  flights: { find: (at) => findFlight({ ...at, cache }), usual: (at) => findUsual({ ...at, cache }) },
+});
 
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 

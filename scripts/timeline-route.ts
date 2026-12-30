@@ -14,6 +14,7 @@
 // 結果の「ずれ」が大きいか、「道なり」と記録の距離が大きく違うときは、via が間違っているか、記録が抜けている。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { distance, draw, format, round, type Position } from './trip-log';
+import { overpassAtlas } from './trip-log/overpass';
 import { modeNames } from '../src/components/blog/timeline/modes';
 
 const [slug, ...only] = process.argv.slice(2);
@@ -34,7 +35,7 @@ for (const [i, { properties, geometry }] of legs.entries()) {
   if (!modeNames.includes(mode)) throw new Error(`${i}番目の区間の mode「${mode}」は使えません（${modeNames.join(' / ')}）`);
   const via: Position[] = (properties.via ??= geometry.coordinates);
   const name = `${i} ${mode} ${properties.from}→${properties.to}`;
-  const drawn = await draw({ mode, via, start: start + departed, end: end + arrived, flight, track: track?.map(([time, ...at]: [string, number, number]) => ({ time: time + departed, at })) }, 'node_modules/.cache/timeline');
+  const drawn = await draw({ mode, via, start: start + departed, end: end + arrived, flight, track: track?.map(([time, ...at]: [string, number, number]) => ({ time: time + departed, at })) }, overpassAtlas('node_modules/.cache/timeline'));
   if (!drawn) {
     failed = true;
     console.error(`${name}: 道がつながりません。via を直してください（線は前のまま）`);

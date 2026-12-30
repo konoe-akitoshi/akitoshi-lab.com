@@ -2,7 +2,7 @@
 //
 // 沖ではスマホの記録に、遠い陸の電波塔の位置が混ざる。数十km 外れ、記録からは見分けがつかないので、
 // 「航路よりずっと岸に近くない」「船らしい速さで、航路を前へ進んでいる」点だけを使う。
-import { overpass } from './overpass';
+import type { Atlas } from './atlas';
 import { distance, minutes, type Fix, type Position } from './geo';
 
 /** 航路が岸から離れている所で、岸までの距離がこの割合より近い点は、陸の電波塔とみなす */
@@ -37,14 +37,13 @@ function dense(route: Position[]) {
 }
 
 /** 岸までの距離（km）。OFFING より遠ければ OFFING */
-async function shore(points: Position[], cache: string) {
-  const spots = new Set(points.map((p) => `way[natural=coastline](around:${OFFING * 1000},${p[1].toFixed(2)},${p[0].toFixed(2)});`));
-  const ways = await overpass(`[out:json][timeout:60];(${[...spots].join('')});out geom;`, cache);
+async function shore(points: Position[], atlas: Atlas) {
+  const ways = await atlas.coast(points, OFFING);
   const coast = ways.flatMap(({ geometry = [] }) => dense(geometry.map(({ lon, lat }): Position => [lon, lat])));
   return (p: Position) => coast.reduce((least, q) => (Math.abs(q[1] - p[1]) * 111 < least ? Math.min(least, distance(p, q)) : least), OFFING);
 }
 
-export async function followFerry(scheduled: Position[], track: Fix[], start: string, end: string, cache: string): Promise<{ route: Position[]; used: number }> {
+export async function followFerry(scheduled: Position[], track: Fix[], start: string, end: string, atlas: Atlas): Promise<{ route: Position[]; used: number }> {
   if (track.length === 0) return { route: scheduled, used: 0 };
   const route = dense(scheduled);
   const along = [0];
@@ -58,7 +57,7 @@ export async function followFerry(scheduled: Position[], track: Fix[], start: st
     const side = Math.sign((after[0] - before[0]) * (at[1] - here[1]) - (after[1] - before[1]) * (at[0] - here[0]));
     return { time, at, i, along: along[i]!, off: distance(at, here) * side };
   });
-  const toShore = await shore(marks.flatMap(({ at, i }) => [at, route[i]!]), cache);
+  const toShore = await shore(marks.flatMap(({ at, i }) => [at, route[i]!]), atlas);
   const afloat = marks.filter(({ at, i, along, off }) => (Math.min(along, whole - along) <= HARBOR ? Math.abs(off) <= HARBOR_WIDTH : Math.abs(off) < FAR && toShore(at) >= ASHORE * toShore(route[i]!)));
 
   // つじつまの合う点のつながりのうち、数が多く、航路に近いものを選ぶ
