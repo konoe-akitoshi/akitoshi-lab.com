@@ -26,7 +26,7 @@ export const styleOf = (paper: Palette): maplibregl.StyleSpecification => ({
     { id: 'river', type: 'line', source: 'map', 'source-layer': 'waterway', paint: { 'line-color': paper.sea } },
     { id: 'water', type: 'fill', source: 'map', 'source-layer': 'water', paint: { 'fill-color': paper.sea } },
     { id: 'coast', type: 'line', source: 'map', 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'line-color': paper.coast, 'line-width': 0.8 } },
-    { id: 'road', type: 'line', source: 'map', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], paint: { 'line-color': paper.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 12, 3] } },
+    { id: 'road', type: 'line', source: 'map', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], paint: { 'line-color': paper.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 12, 3, 17, 9] } },
     { id: 'rail', type: 'line', source: 'map', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': paper.rail } },
   ],
 });

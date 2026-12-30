@@ -3,18 +3,20 @@ import type { Leg } from '../data';
 import { clock } from '../itinerary';
 import { element, overlap, pointsAlong, type Box, type LivePhoto } from './shared';
 import { openViewer } from './viewer';
+import type { Screen } from '../screen';
 
 /** 写真の置き場所を選ぶときの嫌さ。大きいほど避ける（撮った場所から遠い、枠の外、道筋の上、ほかのものの上） */
 const COST = { far: 0.35, outside: 60, route: 22, overlap: 1.2 };
 
 /** 写真を載せる。近いものは1枚にまとめ、道筋や地名に重ならない所へ、撮った場所から引き出して置く */
-export function placePhotos(map: Map, box: HTMLElement, legs: Leg[], photos: LivePhoto[], labels: HTMLElement[]) {
+export function placePhotos(map: Map, box: HTMLElement, legs: Leg[], photos: LivePhoto[], labels: HTMLElement[], screen: Screen) {
   if (photos.length === 0) return;
   const layer = element('div', { className: 'pins' });
   box.append(layer);
 
   const arrange = () => {
-    const { clientWidth: width, clientHeight: height } = box;
+    const width = box.clientWidth;
+    const height = box.clientHeight - screen.covered;
     // 大きさは CSS が決めるので、1枚置いて測る
     const size = layer.appendChild(element('span', { className: 'pin' })).offsetWidth;
 
@@ -71,7 +73,7 @@ export function placePhotos(map: Map, box: HTMLElement, legs: Leg[], photos: Liv
         pin.style.left = `${group.left}px`;
         pin.style.top = `${group.top}px`;
         if (others) pin.append(element('span', { textContent: String(others + 1) }));
-        pin.addEventListener('click', () => openViewer(box, group.photos.map((i) => photos[i]!), group.photos.indexOf(top), pin));
+        pin.addEventListener('click', () => openViewer(box, screen, group.photos.map((i) => photos[i]!), group.photos.indexOf(top), pin));
         return pin;
       }),
     );

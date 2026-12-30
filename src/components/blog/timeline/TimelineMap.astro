@@ -9,12 +9,13 @@ interface Props {
 }
 
 const { still, legs } = Astro.props.timeline;
-const button = 'grid place-items-center size-9 pointer-coarse:size-11 cursor-pointer hover:bg-gray-100';
+const button = 'place-items-center size-9 pointer-coarse:size-11 cursor-pointer hover:bg-gray-100';
 const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
 ---
 
 <!-- 高さは時刻の並びにそろえる。画面より長い日だけ画面の高さで止め、読み進めても付いてくる（目次と同じ位置） -->
-<div class="map paper relative h-75 rounded-md overflow-hidden sm:sticky sm:top-$below-header sm:self-stretch sm:h-auto sm:min-h-85 sm:max-h-[calc(100svh-var(--below-header)-2rem)]" data-map>
+<div class="h-75 sm:sticky sm:top-$below-header sm:self-stretch sm:h-auto sm:min-h-85 sm:max-h-[calc(100svh-var(--below-header)-2rem)]">
+<div class="map paper relative size-full rounded-md overflow-hidden" data-map>
   {still && (
     <picture>
       <source media="(width < 40rem)" srcset={still.narrow.src} width={still.narrow.width} height={still.narrow.height} />
@@ -22,14 +23,26 @@ const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
     </picture>
   )}
   <div class="tools absolute z-2 grid divide-y divide-gray-200 rounded-md overflow-hidden bg-white text-lg shadow-sm">
-    <button class={button} type="button" data-zoom="in" aria-label="地図を拡大" title="拡大"><span class="i-mdi:plus" aria-hidden="true" /></button>
-    <button class={button} type="button" data-zoom="out" aria-label="地図を縮小" title="縮小"><span class="i-mdi:minus" aria-hidden="true" /></button>
-    <button class={button} type="button" data-zoom="reset" aria-label="地図を最初の範囲に戻す" title="最初の範囲に戻す"><span class="i-mdi:fullscreen" aria-hidden="true" /></button>
+    <button class={`grid ${button}`} type="button" data-screen aria-label="地図を画面いっぱいに開く" title="地図を画面いっぱいに開く"><span class="open i-mdi:arrow-expand" aria-hidden="true" /><span class="shut i-mdi:close" aria-hidden="true" /></button>
+    <button class={`zoom ${button}`} type="button" data-zoom="in" aria-label="地図を拡大" title="拡大"><span class="i-mdi:plus" aria-hidden="true" /></button>
+    <button class={`zoom ${button}`} type="button" data-zoom="out" aria-label="地図を縮小" title="縮小"><span class="i-mdi:minus" aria-hidden="true" /></button>
+    <button class={`zoom ${button}`} type="button" data-zoom="reset" aria-label="地図を最初の範囲に戻す" title="最初の範囲に戻す"><span class="i-mdi:fit-to-screen-outline" aria-hidden="true" /></button>
   </div>
   <p class="credit absolute z-2 right-0 bottom-0 m-0 px-1.5 bg-white/60 text-xs">
     <a class="text-gray-800 no-underline" href="https://openfreemap.org/">OpenFreeMap</a> <a class="text-gray-800 no-underline" href="https://www.openmaptiles.org/">© OpenMapTiles</a> <a class="text-gray-800 no-underline" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
   </p>
 </div>
+</div>
+<dialog class="map-screen" aria-label="旅の地図">
+  <!-- スマホでは、時刻の並びを下から出す。中身は screen.ts が移す -->
+  <div class="sheet" hidden>
+    <div class="gap" />
+    <div class="panel bg-background">
+      <button class="grip" type="button" aria-label="行程を上げ下げする" />
+      <div class="list" />
+    </div>
+  </div>
+</dialog>
 
 <style is:global>
   .map {
@@ -37,6 +50,145 @@ const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
     --edge: 0.625rem;
     container-type: inline-size;
     background: var(--land);
+  }
+
+  /* 画面いっぱいに開いた地図。中身は screen.ts が移す */
+  .map-screen {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .map-screen .map {
+    border-radius: 0;
+  }
+
+  .map-screen .map .credit {
+    bottom: var(--covered, 0px);
+  }
+
+  .map-screen .map picture img {
+    height: calc(100% - var(--covered, 0px));
+    object-fit: contain;
+  }
+
+  /* 上げ下げはスクロールの止まる位置で作る。空いた所は触っても下の地図に届く */
+  .sheet {
+    --low: 7.5rem;
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    pointer-events: none;
+  }
+
+  .sheet[hidden] {
+    display: none;
+  }
+
+  /* 写真を見ている間は隠す */
+  .map-screen:has(.viewer) .sheet {
+    visibility: hidden;
+  }
+
+  .sheet .gap {
+    height: calc(100% - var(--low));
+    scroll-snap-align: start;
+  }
+
+  .sheet .panel {
+    display: flex;
+    flex-direction: column;
+    max-height: 55dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 0 1rem rgb(0 0 0 / 0.18);
+    scroll-snap-align: end;
+    pointer-events: auto;
+    animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet .panel {
+      animation: none;
+    }
+  }
+
+  .sheet .grip {
+    flex: none;
+    display: grid;
+    place-items: center;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .sheet .grip::before {
+    content: '';
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: 1rem;
+    background: rgb(0 0 0 / 0.22);
+  }
+
+  .sheet .grip:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -4px;
+  }
+
+  /* 下げている間は、並びの上で払っても板が上がるように、中は送らせない */
+  .sheet .list {
+    min-height: 0;
+    margin-top: -0.5rem;
+    overflow: hidden;
+    padding: 0 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  }
+
+  .sheet[data-raised] .list {
+    overflow-y: auto;
+  }
+
+  .map .zoom {
+    display: grid;
+  }
+
+  /* 記事の中の小さな地図は眺めるもの。スマホでは、拡大や移動は画面いっぱいに開いてからにする */
+  @media (width < 40rem) {
+    .map:not(.map-screen .map) .zoom {
+      display: none;
+    }
+  }
+
+  .map .shut,
+  .map-screen .map .open {
+    display: none;
+  }
+
+  .map-screen .map .shut {
+    display: block;
+  }
+
+  /* 指でページを送るたびに、操作の説明で地図が暗くならないようにする */
+  @media (hover: none), (pointer: coarse) {
+    .map .maplibregl-cooperative-gesture-screen {
+      display: none;
+    }
   }
 
   .map[aria-busy='true'] {
@@ -159,12 +311,12 @@ const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
   }
 
   .map .inset[data-corner^='bottom'] {
-    bottom: var(--edge);
+    bottom: calc(var(--covered, 0px) + var(--edge));
   }
 
   /* 右下は出典の上に置く */
   .map .inset[data-corner='bottom-right'] {
-    bottom: calc(var(--edge) + 1.25rem);
+    bottom: calc(var(--covered, 0px) + var(--edge) + 1.25rem);
   }
 
   .map .inset-map {

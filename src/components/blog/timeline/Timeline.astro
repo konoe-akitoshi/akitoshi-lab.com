@@ -19,7 +19,7 @@ const timeline = await getTimeline(post);
   <trip-log class="block mb-12" role="region" aria-label="旅のログ" data-timeline={`/blog/${post.id}/timeline.json`}>
     <div class="grid gap-x-6 gap-y-5 items-center sm:grid-cols-[minmax(0,1fr)_18rem]">
       <TimelineMap timeline={timeline} />
-      <TimelineItinerary timeline={timeline} />
+      <div><TimelineItinerary timeline={timeline} /></div>
     </div>
     <div class="mt-4 flex items-center justify-between gap-6">
       <p class="m-0 text-xs leading-relaxed text-gray-600">
@@ -32,14 +32,24 @@ const timeline = await getTimeline(post);
 )}
 
 <script>
+  import { screenOf, stacked, type Screen } from './screen';
+
+  const touch = matchMedia('(pointer: coarse)');
+
   // ページを移っても（ClientRouter）その都度動くよう、カスタム要素にする
   class TripLog extends HTMLElement {
     #map?: HTMLElement;
+    #screen?: Screen;
     #live?: Promise<() => void>;
     #ready = false;
 
     connectedCallback() {
       this.#map = this.querySelector<HTMLElement>('[data-map]')!;
+      this.#screen = screenOf(this, this.#map);
+      // 小さな地図は、触ったら画面いっぱいに開く
+      this.#map.addEventListener('click', ({ target }) => {
+        if (touch.matches && !(target as Element).closest('a, button, .viewer')) this.#screen!.open();
+      });
       if (!this.#map.querySelector('picture')) {
         this.#start();
         return;
@@ -55,7 +65,7 @@ const timeline = await getTimeline(post);
     }
 
     #start = async () => {
-      this.#live ??= import('./live/index').then(({ mount }) => mount(this, this.#map!));
+      this.#live ??= import('./live/index').then(({ mount }) => mount(this, this.#map!, this.#screen!));
       try {
         await this.#live;
         this.#ready = true;
@@ -69,8 +79,11 @@ const timeline = await getTimeline(post);
     /** 読み終わる前に押された所を、動く地図に替えたあとで押し直す */
     #replay = async (event: MouseEvent) => {
       const target = event.target as Element;
-      // 地図を使わないもの（リンクと、まとめた行の開け閉め）は待たせない
-      if (this.#ready || target.closest('a, summary')) return;
+      // 動く地図がなくてもできること（リンク、まとめた行の開け閉め、画面いっぱいに開く）は待たせない
+      if (this.#ready || target.closest('a, summary, [data-screen]')) return;
+      if (touch.matches && !target.closest('button')) return;
+      const move = target.closest<HTMLElement>('[data-leg]');
+      if (stacked.matches && move) this.#screen!.open(move);
       event.preventDefault();
       event.stopImmediatePropagation();
       this.#map!.setAttribute('aria-busy', 'true');
