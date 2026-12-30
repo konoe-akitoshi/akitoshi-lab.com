@@ -6,6 +6,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 maplibregl.setWorkerUrl(workerUrl);
 export { maplibregl };
 
+/** 描く細かさ。画面いっぱいに開くので、3倍の画面でも2倍までにして軽くする */
+export const pixelRatio = () => Math.min(devicePixelRatio, 2);
+
 const TILES = 'https://tiles.openfreemap.org/planet';
 
 /** 地図の色。paper.css に書いてあるものを使う */

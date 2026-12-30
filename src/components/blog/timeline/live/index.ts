@@ -1,7 +1,7 @@
 import stylesheet from 'maplibre-gl/dist/maplibre-gl.css?inline';
 import type { Leg, Position } from '../data';
 import { modes } from '../modes';
-import { maplibregl, paletteOf, styleOf, type Palette } from './paper';
+import { maplibregl, paletteOf, pixelRatio, styleOf, type Palette } from './paper';
 import { placePhotos } from './photos';
 import { element, overlap, pointsAlong, type Box, type LiveData } from './shared';
 import { focusOf } from '../focus';
@@ -59,6 +59,7 @@ export async function mount(log: HTMLElement, box: HTMLElement, screen: Screen) 
     style,
     bounds: boundsOf(first),
     fitBoundsOptions: view,
+    pixelRatio: pixelRatio(),
     minZoom: 2.5,
     maxZoom: 17,
     // 記事の中ではページのスクロールを邪魔しない。画面いっぱいに開いている間だけ外す
@@ -156,7 +157,7 @@ function drawInset(main: maplibregl.Map, box: HTMLElement, legs: Leg[], style: m
     inset.dataset.corner = ['bottom-left', 'top-left', 'bottom-right'].map((corner) => ({ corner, cost: covered(corner) })).reduce((a, b) => (b.cost < a.cost ? b : a)).corner;
   };
   place();
-  const map = new maplibregl.Map({ container: canvas, style, bounds: boundsOf(legs), fitBoundsOptions: { padding: 16 }, interactive: false, fadeDuration: 0, attributionControl: false });
+  const map = new maplibregl.Map({ container: canvas, style, bounds: boundsOf(legs), fitBoundsOptions: { padding: 16 }, pixelRatio: pixelRatio(), interactive: false, fadeDuration: 0, attributionControl: false });
   map.once('load', () => {
     drawRoutes(map, legs, paper);
     map.setPaintProperty('flight', 'line-width', 2);

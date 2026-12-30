@@ -109,6 +109,7 @@ const names = [...new Set(legs.flatMap(({ from, to }) => [from, to]))];
     display: flex;
     flex-direction: column;
     max-height: 55dvh;
+    contain: content;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     box-shadow: 0 0 1rem rgb(0 0 0 / 0.18);
     scroll-snap-align: end;
