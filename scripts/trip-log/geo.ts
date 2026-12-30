@@ -49,3 +49,13 @@ export const toSegment = (p: Position, a: Position, b: Position) => {
   const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(ax + t * dx, ay + t * dy) * 111.2;
 };
+
+/** 見た目が変わらない範囲で点を減らす。tolerance は許すずれ（km） */
+export const thin = (path: Position[], tolerance = 0.006): Position[] => {
+  let [far, at] = [0, 0];
+  for (let i = 1; i < path.length - 1; i++) {
+    const d = toSegment(path[i]!, path[0]!, path.at(-1)!);
+    if (d > far) [far, at] = [d, i];
+  }
+  return far > tolerance ? [...thin(path.slice(0, at + 1), tolerance).slice(0, -1), ...thin(path.slice(at), tolerance)] : [path[0]!, path.at(-1)!];
+};

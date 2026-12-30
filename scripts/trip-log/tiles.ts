@@ -5,9 +5,10 @@
 // 絵のためのデータなので、道のつながりは入っていない。端が触れている所と、同じ高さで交わる所をつなぐ。
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
-import { NEARBY, PREMISES, PREMISES_RADIUS, ROADS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
+import { NEARBY, PREMISES, PREMISES_RADIUS, ROADS, RUNWAYS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
 import { distance, toSegment, type Mode, type Position } from './geo';
 import { Grid, type Box, type Point } from './grid';
+import { usualFrom, type RouteBook } from './usual';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 /** 一番細かいタイル。店や細い道は、ここにしかない */
@@ -204,8 +205,8 @@ function placeOf({ class: kind, subclass = '', name }: Feature['tags']): Record<
   return { ...tags, amenity: String(subclass || kind) };
 }
 
-/** 地図タイルを使う地図。一度取ったタイルは、同じ画面の間は使い回す */
-export function tileAtlas(): Atlas {
+/** 地図タイルを使う地図。routes は、飛行機のいつもの道の一覧。一度取ったタイルは、同じ画面の間は使い回す */
+export function tileAtlas(routes: RouteBook): Atlas {
   let address: Promise<string> | undefined;
   const kept = new Map<string, Promise<VectorTile | undefined>>();
   const waiting: (() => void)[] = [];
@@ -258,7 +259,15 @@ export function tileAtlas(): Atlas {
     return found.flat();
   };
 
+  const runways: Atlas['runways'] = async (airport) => {
+    const z = 12;
+    const found = await read([...tilesIn(around(airport, RUNWAYS / 1000), z)], 'aeroway', ({ class: kind, ref }) => kind === 'runway' && !!ref);
+    return found.flatMap(({ tags, lines }) => lines.map((points) => ({ nodes: [], tags: { ref: String(tags.ref) }, geometry: points.map((p) => { const [lon, lat] = unproject(p, z); return { lon, lat }; }) })));
+  };
+
   return {
+    runways,
+    flights: { usual: usualFrom(routes, runways) },
     prepare(mode, via) {
       // 取れなければ、使うときにもう一度試す
       for (const tile of coverOf(mode, via).tiles) load(tile).catch(() => {});

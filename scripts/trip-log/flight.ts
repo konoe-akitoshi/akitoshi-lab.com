@@ -6,9 +6,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { distance, eastward, type Position } from './geo';
-import { GLIDE, runwaysOf, toRunway, type Fix } from './runway';
+import { mostUsual } from './usual';
+import { fromRunwayToRunway, GLIDE, type Fix, type Runways } from './runway';
 
-interface Aircraft {
+export interface Aircraft {
   calls: string[];
   fixes: Fix[];
 }
@@ -53,7 +54,7 @@ const SPEED = 11;
 const MAX_SPEED = 22;
 
 /** 「いつもの道」を選ぶのに集める便の数。これより増やしても、ほとんど良くならない */
-const ENOUGH = 5;
+export const ENOUGH = 5;
 /** 便が集まらないとき、何日前までさかのぼるか。長い便は1日分を読むだけで重いので、読む時間の合計でも止める（時間） */
 const DAYS = 14;
 const HOURS = 36;
@@ -75,7 +76,7 @@ interface Slot {
 }
 
 /** 複数に分けて公開されている tar を、1つにつながったものとして読む */
-class Archive {
+export class Archive {
   #parts: Part[] = [];
   size = 0;
 
@@ -175,8 +176,8 @@ function headerOf(bytes: Buffer) {
   return { name: bytes.toString('utf8', 0, 100).replace(/\0.*$/s, ''), size: parseInt(bytes.toString('latin1', 124, 135), 8) || 0 };
 }
 
-/** 1つのファイルから、範囲の中の飛行機だけを取り出す */
-function parse(raw: Buffer, inside: (at: Position) => boolean, planes: Map<number, Aircraft>) {
+/** 1つのファイルから、範囲の中の飛行機だけを取り出す。every は、位置を残す間隔（ミリ秒） */
+export function parse(raw: Buffer, inside: (at: Position) => boolean, planes: Map<number, Aircraft>, every = 0) {
   const bytes = raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw;
   let time: number | undefined;
   for (let i = 0; i + 16 <= bytes.length; i += 16) {
@@ -199,8 +200,13 @@ function parse(raw: Buffer, inside: (at: Position) => boolean, planes: Map<numbe
     const at: Position = [bytes.readInt32LE(i + 8) / 1e6, lat / 1e6];
     if (!inside(at)) continue;
     if (!planes.has(address)) planes.set(address, { calls: [], fixes: [] });
+    const { fixes } = planes.get(address)!;
     const height = bytes.readInt16LE(i + 12);
-    planes.get(address)!.fixes.push({ time, at, altitude: height === -123 ? undefined : height * 25 });
+    const altitude = height === -123 ? undefined : height * 25;
+    const last = fixes.at(-1);
+    // 降りた、上がったの境目は、間隔が短くても残す
+    if (last && time - last.time < every && (last.altitude === undefined) === (altitude === undefined)) continue;
+    fixes.push({ time, at, altitude });
   }
 }
 
@@ -235,7 +241,7 @@ async function planesAround(from: Position, to: Position, start: number, end: nu
 }
 
 /** 同じ機体が何便も飛ぶので、地上にいた所と、長く途切れた所で分ける */
-function* hops({ calls, fixes }: Aircraft) {
+export function* hops({ calls, fixes }: Aircraft) {
   let hop: Fix[] = [];
   for (const [i, fix] of fixes.entries()) {
     const before = fixes[i - 1];
@@ -251,8 +257,18 @@ function* hops({ calls, fixes }: Aircraft) {
   if (hop.length > 1) yield { calls, fixes: hop };
 }
 
+/** 空港から空港まで、道の形が分かるだけの記録があるか */
+export function isWhole(from: Position, fixes: Fix[], to: Position) {
+  // 途切れた先は、空港へ降りる（空港から上がる）途中の高さなら、まっすぐつないでよい
+  const reaches = (airport: Position, { at, altitude = 0 }: Fix) => {
+    const rest = distance(airport, at);
+    return rest < AIRPORT || (rest < NEAR && altitude > rest * GLIDE * 0.5);
+  };
+  return reaches(from, fixes[0]!) && reaches(to, fixes.at(-1)!) && fixes.every(({ at }, i) => i === 0 || distance(fixes[i - 1]!.at, at) <= HOLE);
+}
+
 /** 記録の時刻と場所に一番合う便。なければ undefined。flight を渡すと、その便だけを探す */
-export async function findFlight({ from, to, start, end, flight, cache }: { from: Position; to: Position; start: string; end: string; flight?: string; cache: string }): Promise<Flight | undefined> {
+export async function findFlight({ from, to, start, end, flight, cache, runways }: { from: Position; to: Position; start: string; end: string; flight?: string; cache: string; runways: Runways }): Promise<Flight | undefined> {
   const [began, ended] = [Date.parse(start), Date.parse(end)];
   const planes = await planesAround(from, to, began, ended, cache);
   const whole = distance(from, to);
@@ -289,60 +305,30 @@ export async function findFlight({ from, to, start, end, flight, cache }: { from
   const coverage = Math.max(0, best.coverage - missing / whole);
   return {
     flight: flight ?? best.calls.join('/'),
-    path: coverage < COMPLETE ? undefined : await fromRunwayToRunway(from, best.fixes, to, cache),
+    path: coverage < COMPLETE ? undefined : await fromRunwayToRunway(from, best.fixes, to, runways),
     coverage,
     others: rest.map(({ calls, cost }) => `${calls.join('/')}（+${Math.round((cost - best.cost) / MINUTE)}分）`),
   };
 }
 
-/** 低い所で途切れた前後を、滑走路までつないだ線。滑走路が地図になければ、空港までまっすぐ結ぶ */
-async function fromRunwayToRunway(from: Position, fixes: Fix[], to: Position, cache: string): Promise<Position[]> {
-  const [departed, landed] = [await runwaysOf(from, cache), await runwaysOf(to, cache)];
-  return [from, ...toRunway(fixes.toReversed(), departed, false).reverse(), ...fixes.map(({ at }) => at), ...toRunway(fixes, landed, true), to];
-}
-
-/** 線を同じ数の点に分ける。便どうしを、進んだ割合の同じ所で比べるため */
-function even(path: Position[], count = 100): Position[] {
-  const along = [0];
-  for (let i = 1; i < path.length; i++) along.push(along[i - 1]! + distance(path[i - 1]!, path[i]!));
-  let i = 1;
-  return Array.from({ length: count + 1 }, (_, n) => {
-    const target = (along.at(-1)! * n) / count;
-    while (i < path.length - 1 && along[i]! < target) i++;
-    const [a, b] = [path[i - 1]!, path[i]!];
-    const t = (target - along[i - 1]!) / (along[i]! - along[i - 1]! || 1);
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  });
-}
-
 /**
- * その日の航跡がそろっていないときに使う、いつもの道。最近の同じ時間帯に同じ区間を飛んだ便を集め、ほかの便に一番近い1便を選ぶ。
- * 平均や中央値と違って実際に飛んだ線なので、道が分かれている区間でも、誰も飛んでいない所を通らない
+ * その日の航跡がそろっていないときに使う、いつもの道。最近の同じ時間帯に同じ区間を飛んだ便から選ぶ
  */
-export async function findUsual({ from, to, start, end, cache }: { from: Position; to: Position; start: string; end: string; cache: string }): Promise<Usual | undefined> {
+export async function findUsual({ from, to, start, end, cache, runways }: { from: Position; to: Position; start: string; end: string; cache: string; runways: Runways }): Promise<Usual | undefined> {
   const DAY = 24 * 60 * MINUTE;
   const [began, ended] = [Date.parse(start), Date.parse(end)];
   /** 今日より前で一番近い、同じ時刻までに進める日数 */
   const latest = Math.floor((Date.now() - ended) / DAY);
-  // 途切れた先は、空港へ降りる（空港から上がる）途中の高さなら、まっすぐつないでよい
-  const reaches = (airport: Position, { at, altitude = 0 }: Fix) => {
-    const rest = distance(airport, at);
-    return rest < AIRPORT || (rest < NEAR && altitude > rest * GLIDE * 0.5);
-  };
-  const flights: { flight: string; date: string; fixes: Fix[]; even: Position[] }[] = [];
+  const flights: { flight: string; date: string; fixes: Fix[] }[] = [];
   const days = Math.min(DAYS, Math.ceil((HOURS * 60 * MINUTE) / (ended - began)));
   for (let back = 0; back < days && flights.length < ENOUGH; back++) {
     const shift = (latest - back) * DAY;
     const planes = await planesAround(from, to, began + shift, ended + shift, cache);
     for (const { calls, fixes } of (planes ?? []).flatMap((plane) => [...hops(plane)])) {
-      if (!calls.length || !reaches(from, fixes[0]!) || !reaches(to, fixes.at(-1)!)) continue;
-      if (fixes.some(({ at }, i) => i > 0 && distance(fixes[i - 1]!.at, at) > HOLE)) continue;
-      flights.push({ flight: calls.join('/'), date: new Date(Date.parse(`${start.slice(0, 10)}T00:00Z`) + shift).toISOString().slice(0, 10), fixes, even: even([from, ...fixes.map(({ at }) => at), to]) });
+      if (!calls.length || !isWhole(from, fixes, to)) continue;
+      flights.push({ flight: calls.join('/'), date: new Date(Date.parse(`${start.slice(0, 10)}T00:00Z`) + shift).toISOString().slice(0, 10), fixes });
     }
   }
-  const apart = (a: Position[], b: Position[]) => a.reduce((sum, p, i) => sum + distance(p, b[i]!), 0);
-  const [best] = flights
-    .map(({ even: line, ...flight }) => ({ ...flight, cost: flights.reduce((sum, other) => sum + apart(line, other.even), 0) }))
-    .sort((a, b) => a.cost - b.cost);
-  return best && { flight: best.flight, date: best.date, path: await fromRunwayToRunway(from, best.fixes, to, cache), compared: flights.length };
+  const best = mostUsual(flights, ({ fixes }) => [from, ...fixes.map(({ at }) => at), to]);
+  return best && { flight: best.flight, date: best.date, path: await fromRunwayToRunway(from, best.fixes, to, runways), compared: flights.length };
 }

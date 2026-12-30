@@ -6,7 +6,8 @@
 import { followFerry } from './ferry';
 import { PREMISES, type Atlas, type Way } from './atlas';
 import { Grid, type Point } from './grid';
-import { distance, greatCircle, toSegment, unwrap, type Fix, type Mode, type Position } from './geo';
+import { distance, greatCircle, thin, toSegment, unwrap, type Fix as Seen, type Mode, type Position } from './geo';
+import { fromRunwayToRunway, GLIDE, type Fix } from './runway';
 
 /** 一方通行に従うもの */
 const DRIVING = new Set<Mode>(['bus', 'car', 'taxi']);
@@ -35,22 +36,15 @@ const GAP = 1.5;
 const STATION = 0.5;
 const WALK = 3;
 
+/** 飛行機が滑走路に向きを合わせ始める、空港からの距離（km） */
+const APPROACH = 30;
+
 export const lengthOf = (path: Position[]) => path.reduce((sum, p, i) => (i ? sum + distance(path[i - 1]!, p) : 0), 0);
 export const toLine = (p: Position, path: Position[]) => {
   let nearest = Infinity;
   for (let i = 1; i < path.length; i++) nearest = Math.min(nearest, toSegment(p, path[i - 1]!, path[i]!));
   return nearest;
 };
-/** 見た目が変わらない範囲（約6m）で点を減らす */
-const thin = (path: Position[], tolerance = 0.006): Position[] => {
-  let [far, at] = [0, 0];
-  for (let i = 1; i < path.length - 1; i++) {
-    const d = toSegment(path[i]!, path[0]!, path.at(-1)!);
-    if (d > far) [far, at] = [d, i];
-  }
-  return far > tolerance ? [...thin(path.slice(0, at + 1)).slice(0, -1), ...thin(path.slice(at))] : [path[0]!, path.at(-1)!];
-};
-
 /** 点から margin（km）までにある via の線分を、番号で返す。記録が長いと、全部と比べるのでは遅い */
 function nearby(via: Position[], margin: number): (p: Position) => Set<number> {
   const right = Math.cos((via[0]![1] * Math.PI) / 180);
@@ -371,7 +365,7 @@ export interface Move {
   /** 便名が分かっているとき。その便だけを探す */
   flight?: string;
   /** 船の上のスマホの記録 */
-  track?: Fix[];
+  track?: Seen[];
 }
 export interface Drawn {
   path: Position[];
@@ -386,18 +380,31 @@ export interface Drawn {
   how: string;
 }
 
+/** 航跡がないときの、空港から空港までの線。両端のまわりだけ、滑走路に合わせて曲げる */
+async function direct(from: Position, to: Position, atlas: Atlas): Promise<Position[]> {
+  const path = greatCircle(from, to);
+  const whole = distance(from, to);
+  const approach = Math.min(APPROACH, whole / 4);
+  /** 端から approach 離れた所と、その1つ沖の点。向きが分かるように2点にする */
+  const near = ([airport, next]: Position[]) => [approach, approach * 1.2].map((km): Fix => {
+    const t = km / distance(airport!, next!);
+    return { time: 0, at: [airport![0] + (next![0] - airport![0]) * t, airport![1] + (next![1] - airport![1]) * t], altitude: km * GLIDE };
+  });
+  const fixes = [...near(path), ...path.slice(1, -1).map((at) => ({ time: 0, at })), ...near(path.toReversed()).reverse()];
+  return fromRunwayToRunway(from, fixes, to, atlas.runways);
+}
+
 async function choose({ mode, via, start, end, flight, track = [] }: Move, atlas: Atlas): Promise<Pick<Drawn, 'how' | 'flight' | 'borrowed'> & { route?: Position[] }> {
   const ends: [Position, Position] = [via[0]!, via.at(-1)!];
   if (mode === 'plane') {
-    if (!atlas.flights) return { route: greatCircle(...ends), flight, how: '最短の道で結んだ' };
     const at = { from: ends[0], to: ends[1], start, end };
-    const found = await atlas.flights.find({ ...at, flight });
+    const found = await atlas.flights.find?.({ ...at, flight });
     const name = found?.flight ?? flight;
     const others = found?.others.length ? `。次に近い便: ${found.others.slice(0, 3).join('、')}` : '';
     if (found?.path) return { route: found.path, flight: name, how: `${name} のその日の航跡（${Math.round(found.coverage * 100)}%）${others}` };
-    const lack = found ? `${name} の記録が途切れているので（${Math.round(found.coverage * 100)}%）` : `${name ?? '合う便'}の記録がないので`;
+    const lack = found ? `${name} の記録が途切れているので（${Math.round(found.coverage * 100)}%）` : atlas.flights.find ? `${name ?? '合う便'}の記録がないので` : 'その日の航跡は調べていないので';
     const usual = await atlas.flights.usual(at);
-    if (!usual) return { route: greatCircle(...ends), flight: name, how: `${lack}、最短の道で結んだ。同じ区間の最近の便も見つからない${others}` };
+    if (!usual) return { route: await direct(...ends, atlas), flight: name, how: `${lack}、最短の道で結び、滑走路へは道のりが短い向きでつないだ。同じ区間の最近の便も見つからない${others}` };
     const borrowed = { flight: usual.flight, date: usual.date };
     return { route: usual.path, flight: name, borrowed, how: `${lack}、最近の ${usual.compared}便から選んだ ${usual.date} の ${usual.flight} の航跡${others}` };
   }

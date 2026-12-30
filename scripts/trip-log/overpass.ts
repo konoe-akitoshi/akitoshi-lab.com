@@ -2,7 +2,7 @@
 // 無料の借り物で大勢では使えないので、画面から使うときは tiles.ts にする。取ってきたものは cache のフォルダに残す
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { NEARBY, PREMISES_RADIUS, ROADS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
+import { NEARBY, PREMISES_RADIUS, ROADS, RUNWAYS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
 import { findFlight, findUsual } from './flight';
 import type { Mode, Position } from './geo';
 
@@ -15,6 +15,8 @@ const TERMINALS: Partial<Record<Mode, string>> = {
 };
 const SPOTS = ['amenity', 'shop', 'tourism', 'leisure', 'historic', 'railway', 'aeroway', 'man_made', 'natural'].map((key) => `nwr[${key}][name]`);
 const roads = (names: string) => `way[highway~"^(${names})$"]`;
+
+const runwaysIn = (cache: string): Atlas['runways'] => ([lng, lat]) => overpass(`[out:json][timeout:60];way[aeroway=runway][ref](around:${RUNWAYS},${lat.toFixed(2)},${lng.toFixed(2)});out body geom;`, cache);
 
 /** cache は、取ってきたものを残すフォルダ */
 export const overpassAtlas = (cache: string): Atlas => ({
@@ -43,7 +45,8 @@ export const overpassAtlas = (cache: string): Atlas => ({
     const spots = new Set(points.map((p) => `way[natural=coastline](around:${radius * 1000},${p[1].toFixed(2)},${p[0].toFixed(2)});`));
     return overpass(`[out:json][timeout:60];(${[...spots].join('')});out geom;`, cache);
   },
-  flights: { find: (at) => findFlight({ ...at, cache }), usual: (at) => findUsual({ ...at, cache }) },
+  runways: runwaysIn(cache),
+  flights: { find: (at) => findFlight({ ...at, cache, runways: runwaysIn(cache) }), usual: (at) => findUsual({ ...at, cache, runways: runwaysIn(cache) }) },
 });
 
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];

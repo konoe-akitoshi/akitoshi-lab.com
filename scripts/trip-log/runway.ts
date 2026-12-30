@@ -1,8 +1,8 @@
-// 空港の近くで途切れた航跡を、滑走路までつなぐ。flight.ts から使う。
+// 空港の近くで途切れた航跡を、滑走路までつなぐ。flight.ts と route.ts から使う。
 //
 // 低い所では電波が届かず、着陸の手前（離陸の直後）の航跡が残らないことが多い。途切れた位置と向き、飛行機が曲がれる半径、
 // 滑走路の手前のまっすぐな区間が分かれば、間の道はほぼ1つに決まる。どの滑走路のどちら側かは、道の長さと、途切れた高さから選ぶ。
-import { overpass } from './overpass';
+import type { Way } from './atlas';
 import { distance, type Position } from './geo';
 
 export interface Fix {
@@ -59,9 +59,8 @@ function curve(from: Point, heading: number, to: Point, toHeading: number): Poin
   return best?.path;
 }
 
-/** 空港の滑走路。地図では途中で分かれていることがあるので、同じ番号のものを1本にする */
-export async function runwaysOf(airport: Position, cache: string): Promise<Runway[]> {
-  const ways = await overpass(`[out:json][timeout:60];way[aeroway=runway][ref](around:5000,${airport[1].toFixed(2)},${airport[0].toFixed(2)});out body geom;`, cache);
+/** 地図の滑走路を、1本ずつにまとめる。途中で分かれていることがあるので、同じ番号のものを1本にする */
+export function runwaysOf(ways: Way[]): Runway[] {
   return Object.values(Object.groupBy(ways, ({ tags }) => tags.ref!)).map((parts = []) => {
     const points = parts.flatMap(({ geometry = [] }) => geometry.map(({ lon, lat }): Position => [lon, lat]));
     let ends: [Position, Position] = [points[0]!, points[0]!];
@@ -102,4 +101,12 @@ export function toRunway(fixes: Fix[], runways: Runway[], landing: boolean): Pos
     if (ahead > 0 && aside < ahead * 0.15 && askew < 0.35) offer([[0, 0], near], middle, 0.8);
   }
   return (choices.sort((a, b) => a.cost - b.cost)[0]?.path ?? []).map(toPosition);
+}
+
+/** 空港のまわりの滑走路を、地図から取る */
+export type Runways = (airport: Position) => Promise<Way[]>;
+/** 途切れた前後を、滑走路までつないだ線。滑走路が地図になければ、空港までまっすぐ結ぶ */
+export async function fromRunwayToRunway(from: Position, fixes: Fix[], to: Position, runways: Runways): Promise<Position[]> {
+  const [departed, landed] = (await Promise.all([from, to].map(runways))).map(runwaysOf) as [Runway[], Runway[]];
+  return [from, ...toRunway(fixes.toReversed(), departed, false).reverse(), ...fixes.map(({ at }) => at), ...toRunway(fixes, landed, true), to];
 }

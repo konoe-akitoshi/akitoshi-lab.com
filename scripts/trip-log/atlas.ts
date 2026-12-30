@@ -17,7 +17,7 @@ export interface Spot {
   tags: Record<string, string>;
 }
 
-type Search<F extends (at: any) => unknown> = (at: Omit<Parameters<F>[0], 'cache'>) => ReturnType<F>;
+type Search<F extends (at: any) => unknown> = (at: Omit<Parameters<F>[0], 'cache' | 'runways'>) => ReturnType<F>;
 
 export interface Atlas {
   /** あとで ways を頼むことを、先に伝える。まとめて取っておける地図だけが持つ */
@@ -30,8 +30,10 @@ export interface Atlas {
   stations(home: Position): Promise<Spot[]>;
   /** まわり（km）の海岸線 */
   coast(points: Position[], radius: number): Promise<Way[]>;
-  /** 飛行機の航跡。なければ、最短の道で結ぶ */
-  flights?: { find: Search<typeof findFlight>; usual: Search<typeof findUsual> };
+  /** 空港のまわりの滑走路。番号（ref）が付いている */
+  runways(airport: Position): Promise<Way[]>;
+  /** 飛行機の航跡。find はその日のその便、usual は同じ区間のいつもの道。その日の記録を引けない地図には、find がない */
+  flights: { find?: Search<typeof findFlight>; usual: Search<typeof findUsual> };
 }
 
 /** 乗り物ごとの乗り場を探す範囲（m） */
@@ -41,6 +43,8 @@ export const NEARBY = 120;
 /** 出発地と到着地のまわり（m）だけで使う、駅前や空港の構内の道 */
 export const PREMISES = /^(service|footway|pedestrian)$/;
 export const PREMISES_RADIUS = 900;
+/** 滑走路を探す、空港からの範囲（m） */
+export const RUNWAYS = 5000;
 /** 手段ごとに使う道（OpenStreetMap の highway） */
 const DRIVING = 'motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|tertiary';
 export const ROADS: Partial<Record<Mode, string>> = {
