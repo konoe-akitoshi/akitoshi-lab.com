@@ -102,7 +102,7 @@ draft: true                    # 任意。本番に出さない
 - **UnoCSS の設定（`uno.config.ts`）は `presetWind4` のキー名で書く。** 古いキー（`fontFamily` など）はエラーにならず無視される。色は `theme(...)` の文字列でなく値を渡す。変換されない指定が CSS に残ると、`integrations/check-css.mjs` がビルドを止める。
 - **UnoCSS の `per-module` モードは使わない。** CSS は減るが、クラスの優先順位が崩れて全ページのレイアウトがずれる。
 - **`integrations/critical-css.mjs` の処理を並行化したり、`pruneSource` / `reduceInlineStyles` の `false` を外したりしない。** 必要な CSS が抜ける（理由はファイル内のコメント）。
-- **CSS やビルド設定を変えたら、初期表示も確認する。** DevTools の Network request blocking で `/_astro/*.css` を遮断し、それでもレイアウトが崩れないことを見る。拡大表示・タブ・ターミナルなど、操作後に現れる部分も確認する。
+- **CSS やビルド設定を変えたら、初期表示も確認する。** DevTools の Network request blocking で `/_build/*.css` を遮断し、それでもレイアウトが崩れないことを見る。拡大表示・タブ・ターミナルなど、操作後に現れる部分も確認する。
 
 ### 計測
 

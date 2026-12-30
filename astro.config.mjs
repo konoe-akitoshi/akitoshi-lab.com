@@ -42,7 +42,8 @@ export default defineConfig({
   // Astro 7 の既定 'jsx' はインライン要素間の空白を消すため、従来の圧縮方法を維持する
   compressHTML: true,
   build: {
-    assets: '_astro',
+    // 404 が Cloudflare に残った /_astro/ を避けるため、既定から変えている
+    assets: '_build',
   },
   vite: {
     build: {
