@@ -6,10 +6,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { distance, eastward, type Position } from './geo';
-import { mostUsual } from './usual';
 import { fromRunwayToRunway, GLIDE, type Fix, type Runways } from './runway';
 
-export interface Aircraft {
+interface Aircraft {
   calls: string[];
   fixes: Fix[];
 }
@@ -54,7 +53,7 @@ const SPEED = 11;
 const MAX_SPEED = 22;
 
 /** 「いつもの道」を選ぶのに集める便の数。これより増やしても、ほとんど良くならない */
-export const ENOUGH = 5;
+const ENOUGH = 5;
 /** 便が集まらないとき、何日前までさかのぼるか。長い便は1日分を読むだけで重いので、読む時間の合計でも止める（時間） */
 const DAYS = 14;
 const HOURS = 36;
@@ -76,7 +75,7 @@ interface Slot {
 }
 
 /** 複数に分けて公開されている tar を、1つにつながったものとして読む */
-export class Archive {
+class Archive {
   #parts: Part[] = [];
   size = 0;
 
@@ -176,8 +175,8 @@ function headerOf(bytes: Buffer) {
   return { name: bytes.toString('utf8', 0, 100).replace(/\0.*$/s, ''), size: parseInt(bytes.toString('latin1', 124, 135), 8) || 0 };
 }
 
-/** 1つのファイルから、範囲の中の飛行機だけを取り出す。every は、位置を残す間隔（ミリ秒） */
-export function parse(raw: Buffer, inside: (at: Position) => boolean, planes: Map<number, Aircraft>, every = 0) {
+/** 1つのファイルから、範囲の中の飛行機だけを取り出す */
+function parse(raw: Buffer, inside: (at: Position) => boolean, planes: Map<number, Aircraft>) {
   const bytes = raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw;
   let time: number | undefined;
   for (let i = 0; i + 16 <= bytes.length; i += 16) {
@@ -200,13 +199,8 @@ export function parse(raw: Buffer, inside: (at: Position) => boolean, planes: Ma
     const at: Position = [bytes.readInt32LE(i + 8) / 1e6, lat / 1e6];
     if (!inside(at)) continue;
     if (!planes.has(address)) planes.set(address, { calls: [], fixes: [] });
-    const { fixes } = planes.get(address)!;
     const height = bytes.readInt16LE(i + 12);
-    const altitude = height === -123 ? undefined : height * 25;
-    const last = fixes.at(-1);
-    // 降りた、上がったの境目は、間隔が短くても残す
-    if (last && time - last.time < every && (last.altitude === undefined) === (altitude === undefined)) continue;
-    fixes.push({ time, at, altitude });
+    planes.get(address)!.fixes.push({ time, at, altitude: height === -123 ? undefined : height * 25 });
   }
 }
 
@@ -241,7 +235,7 @@ async function planesAround(from: Position, to: Position, start: number, end: nu
 }
 
 /** 同じ機体が何便も飛ぶので、地上にいた所と、長く途切れた所で分ける */
-export function* hops({ calls, fixes }: Aircraft) {
+function* hops({ calls, fixes }: Aircraft) {
   let hop: Fix[] = [];
   for (const [i, fix] of fixes.entries()) {
     const before = fixes[i - 1];
@@ -258,7 +252,7 @@ export function* hops({ calls, fixes }: Aircraft) {
 }
 
 /** 空港から空港まで、道の形が分かるだけの記録があるか */
-export function isWhole(from: Position, fixes: Fix[], to: Position) {
+function isWhole(from: Position, fixes: Fix[], to: Position) {
   // 途切れた先は、空港へ降りる（空港から上がる）途中の高さなら、まっすぐつないでよい
   const reaches = (airport: Position, { at, altitude = 0 }: Fix) => {
     const rest = distance(airport, at);
@@ -309,6 +303,30 @@ export async function findFlight({ from, to, start, end, flight, cache, runways 
     coverage,
     others: rest.map(({ calls, cost }) => `${calls.join('/')}（+${Math.round((cost - best.cost) / MINUTE)}分）`),
   };
+}
+
+/** 線を同じ数の点に分ける。便どうしを、進んだ割合の同じ所で比べるため */
+function even(path: Position[], count = 100): Position[] {
+  const along = [0];
+  for (let i = 1; i < path.length; i++) along.push(along[i - 1]! + distance(path[i - 1]!, path[i]!));
+  let i = 1;
+  return Array.from({ length: count + 1 }, (_, n) => {
+    const target = (along.at(-1)! * n) / count;
+    while (i < path.length - 1 && along[i]! < target) i++;
+    const [a, b] = [path[i - 1]!, path[i]!];
+    const t = (target - along[i - 1]!) / (along[i]! - along[i - 1]! || 1);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  });
+}
+
+/**
+ * ほかの便に一番近い1便。平均や中央値と違って実際に飛んだ線なので、道が分かれている区間でも、誰も飛んでいない所を通らない
+ */
+function mostUsual<T>(flights: T[], pathOf: (flight: T) => Position[]): T | undefined {
+  const lines = flights.map((flight) => even(pathOf(flight)));
+  const apart = (a: Position[], b: Position[]) => a.reduce((sum, p, i) => sum + distance(p, b[i]!), 0);
+  const costs = lines.map((line) => lines.reduce((sum, other) => sum + apart(line, other), 0));
+  return flights[costs.indexOf(Math.min(...costs))];
 }
 
 /**

@@ -32,8 +32,8 @@ export interface Atlas {
   coast(points: Position[], radius: number): Promise<Way[]>;
   /** 空港のまわりの滑走路。番号（ref）が付いている */
   runways(airport: Position): Promise<Way[]>;
-  /** 飛行機の航跡。find はその日のその便、usual は同じ区間のいつもの道。その日の記録を引けない地図には、find がない */
-  flights: { find?: Search<typeof findFlight>; usual: Search<typeof findUsual> };
+  /** 飛行機の航跡。なければ、最短の道で結び、両端を滑走路の向きに合わせる */
+  flights?: { find: Search<typeof findFlight>; usual: Search<typeof findUsual> };
 }
 
 /** 乗り物ごとの乗り場を探す範囲（m） */

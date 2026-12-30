@@ -60,7 +60,7 @@ export function openMap(container: HTMLElement, onPick: (date: string) => void) 
     zoom: 4,
     maxZoom: 17,
     dragRotate: false,
-    attributionControl: { compact: true, customAttribution: '飛行機の航跡 <a href="https://www.adsb.lol/">adsb.lol</a>（ODbL）' },
+    attributionControl: { compact: true },
     localIdeographFontFamily: 'sans-serif',
   });
   map.touchZoomRotate.disableRotation();

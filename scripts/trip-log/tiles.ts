@@ -8,7 +8,6 @@ import { PbfReader } from 'pbf';
 import { NEARBY, PREMISES, PREMISES_RADIUS, ROADS, RUNWAYS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
 import { distance, toSegment, type Mode, type Position } from './geo';
 import { Grid, type Box, type Point } from './grid';
-import { usualFrom, type RouteBook } from './usual';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 /** 一番細かいタイル。店や細い道は、ここにしかない */
@@ -205,8 +204,8 @@ function placeOf({ class: kind, subclass = '', name }: Feature['tags']): Record<
   return { ...tags, amenity: String(subclass || kind) };
 }
 
-/** 地図タイルを使う地図。routes は、飛行機のいつもの道の一覧。一度取ったタイルは、同じ画面の間は使い回す */
-export function tileAtlas(routes: RouteBook): Atlas {
+/** 地図タイルを使う地図。一度取ったタイルは、同じ画面の間は使い回す */
+export function tileAtlas(): Atlas {
   let address: Promise<string> | undefined;
   const kept = new Map<string, Promise<VectorTile | undefined>>();
   const waiting: (() => void)[] = [];
@@ -267,7 +266,6 @@ export function tileAtlas(routes: RouteBook): Atlas {
 
   return {
     runways,
-    flights: { usual: usualFrom(routes, runways) },
     prepare(mode, via) {
       // 取れなければ、使うときにもう一度試す
       for (const tile of coverOf(mode, via).tiles) load(tile).catch(() => {});

@@ -1,7 +1,6 @@
 // 書き出しの読み込みと補正。大きなファイルでも画面が止まらないよう、裏で動かす。ファイルはこのブラウザの外へ出ない
 import { buildLog, distance, openGoogle, toGeoJSON, type Leg, type Mode, type Position, type Records } from '../../../scripts/trip-log';
 import { tileAtlas } from '../../../scripts/trip-log/tiles';
-import type { Airports, Routes } from '../../../scripts/trip-log/usual';
 
 /** 記録のままの移動 */
 export interface RawLeg {
@@ -25,21 +24,7 @@ export type Answer =
   | { type: 'error'; id?: number; message: string };
 
 const post = (answer: Answer) => self.postMessage(answer);
-
-// 飛行機のいつもの道。scripts/flight-routes.ts で作る。飛行機に乗った日にだけ、その地域の分を読む
-const files = import.meta.glob<string>('./flight-routes/*.json', { query: '?url', import: 'default', eager: true });
-const loaded = new Map<string, Promise<unknown>>();
-function load<T>(name: string): Promise<T> {
-  const file = files[`./flight-routes/${name}.json`]!;
-  const reading = loaded.get(name) ?? fetch(file).then((response) => {
-    if (!response.ok) throw new Error('飛行機の道の一覧を読めませんでした。少し待ってやり直してください');
-    return response.json();
-  });
-  loaded.set(name, reading);
-  reading.catch(() => loaded.delete(name));
-  return reading as Promise<T>;
-}
-const atlas = tileAtlas({ airports: () => load<Airports>('airports'), routes: async (region) => (`./flight-routes/${region}.json` in files ? load<Routes>(region) : {}) });
+const atlas = tileAtlas();
 /** 新しく頼まれたら、前の補正はやめる */
 let latest = 0;
 class Stopped extends Error {}

@@ -397,12 +397,13 @@ async function direct(from: Position, to: Position, atlas: Atlas): Promise<Posit
 async function choose({ mode, via, start, end, flight, track = [] }: Move, atlas: Atlas): Promise<Pick<Drawn, 'how' | 'flight' | 'borrowed'> & { route?: Position[] }> {
   const ends: [Position, Position] = [via[0]!, via.at(-1)!];
   if (mode === 'plane') {
+    if (!atlas.flights) return { route: await direct(...ends, atlas), flight, how: '本当の航跡ではない。最短の道で結び、滑走路へは道のりが短い向きでつないだ' };
     const at = { from: ends[0], to: ends[1], start, end };
-    const found = await atlas.flights.find?.({ ...at, flight });
+    const found = await atlas.flights.find({ ...at, flight });
     const name = found?.flight ?? flight;
     const others = found?.others.length ? `。次に近い便: ${found.others.slice(0, 3).join('、')}` : '';
     if (found?.path) return { route: found.path, flight: name, how: `${name} のその日の航跡（${Math.round(found.coverage * 100)}%）${others}` };
-    const lack = found ? `${name} の記録が途切れているので（${Math.round(found.coverage * 100)}%）` : atlas.flights.find ? `${name ?? '合う便'}の記録がないので` : 'その日の航跡は調べていないので';
+    const lack = found ? `${name} の記録が途切れているので（${Math.round(found.coverage * 100)}%）` : `${name ?? '合う便'}の記録がないので`;
     const usual = await atlas.flights.usual(at);
     if (!usual) return { route: await direct(...ends, atlas), flight: name, how: `${lack}、最短の道で結び、滑走路へは道のりが短い向きでつないだ。同じ区間の最近の便も見つからない${others}` };
     const borrowed = { flight: usual.flight, date: usual.date };
