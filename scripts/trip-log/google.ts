@@ -14,9 +14,8 @@ const position = (text: string): Position => {
 /** 秒より細かい所を落とす。時差は残す */
 const tidy = (time: string) => time.replace(/\.\d+/, '');
 
-/** 時差を保ったまま、分を足す */
-const later = (time: string, by: number) => {
-  const zone = time.match(/(Z|[+-]\d{2}:\d{2})$/)?.[0] ?? 'Z';
+/** 分を足す。時差は、渡さなければ元のまま */
+const later = (time: string, by: number, zone = time.match(/(Z|[+-]\d{2}:\d{2})$/)?.[0] ?? 'Z') => {
   const shift = zone === 'Z' ? 0 : (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4)));
   return new Date(Date.parse(time) + (by + shift) * 60_000).toISOString().slice(0, 19) + zone;
 };
@@ -29,10 +28,21 @@ const fromIPhone = ({ startTime, endTime, visit, activity, timelinePath }: any) 
   ...(timelinePath && { timelinePath: timelinePath.map(({ point, durationMinutesOffsetFromStartTime }: any) => ({ point, time: later(startTime, Number(durationMinutesOffsetFromStartTime)) })) }),
 });
 
+/** iPhone の書き出しは、位置の点だけが UTC で入っている。日で取り出せるよう、直前の移動か滞在の時差に直す */
+function rezone(data: any[]): any[] {
+  const zones = data.flatMap(({ startTime }) => (/[+-]\d{2}:\d{2}$/.test(startTime ?? '') ? [{ at: Date.parse(startTime), zone: startTime.slice(-6) as string }] : [])).sort((a, b) => a.at - b.at);
+  const local = (time: string) => {
+    if (!zones.length || !time?.endsWith('Z')) return time;
+    const { zone } = zones.findLast(({ at }) => at <= Date.parse(time)) ?? zones[0]!;
+    return later(time, 0, zone);
+  };
+  return data.map((item) => (item.timelinePath ? { ...item, startTime: local(item.startTime), endTime: local(item.endTime) } : item));
+}
+
 function segmentsOf(json: string): any[] {
   const data = JSON.parse(json);
   if (Array.isArray(data?.semanticSegments)) return data.semanticSegments;
-  if (Array.isArray(data) && data.some((item) => item?.startTime && (item.visit || item.activity || item.timelinePath))) return data.map(fromIPhone);
+  if (Array.isArray(data) && data.some((item) => item?.startTime && (item.visit || item.activity || item.timelinePath))) return rezone(data).map(fromIPhone);
   throw new Error('Google マップのタイムラインの書き出しではないようです');
 }
 

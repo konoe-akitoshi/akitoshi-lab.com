@@ -7,6 +7,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { NEARBY, PREMISES, PREMISES_RADIUS, ROADS, TERMINAL_RADIUS, type Atlas, type Spot, type Way } from './atlas';
 import { distance, toSegment, type Mode, type Position } from './geo';
+import { Grid, type Box, type Point } from './grid';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 /** 一番細かいタイル。店や細い道は、ここにしかない */
@@ -21,6 +22,8 @@ const EXTENT = 4096;
 const TOUCH = 4;
 /** 粗いタイルでは、短い橋や地下の部分が省かれる。行き止まりの端どうしがこれより近ければ、省かれたとみなしてつなぐ（km） */
 const DROPPED = 0.3;
+/** 道のつなぎ目を探すマス目の大きさ（タイルの目盛り）。一番細かいタイルで、約40m になる */
+const CELL = EXTENT / 64;
 const KM = 111.2;
 
 interface Tile {
@@ -28,7 +31,7 @@ interface Tile {
   y: number;
   z: number;
 }
-type Point = [x: number, y: number];
+type Bounds = [west: number, south: number, east: number, north: number];
 interface Feature {
   tags: Record<string, string | number | boolean>;
   /** 世界を1枚にした目盛りの上の線 */
@@ -45,30 +48,30 @@ const unproject = ([x, y]: Point, z: number): Position => {
   return [(x / size) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / size))) * 180) / Math.PI];
 };
 /** 四角の中のタイル */
-function* tilesIn([west, south, east, north]: [number, number, number, number], z: number): Generator<Tile> {
+function* tilesIn([west, south, east, north]: Bounds, z: number): Generator<Tile> {
   const [[left, top], [right, bottom]] = [project([west, north], z), project([east, south], z)];
   for (let x = Math.floor(left / EXTENT); x <= Math.floor(right / EXTENT); x++) for (let y = Math.floor(top / EXTENT); y <= Math.floor(bottom / EXTENT); y++) yield { x: (x + 2 ** z) % 2 ** z, y, z };
 }
 /** 点から km までの四角 */
-const around = ([lng, lat]: Position, km: number): [number, number, number, number] => {
+const around = ([lng, lat]: Position, km: number): Bounds => {
   const [up, right] = [km / KM, km / KM / Math.cos((lat * Math.PI) / 180)];
   return [lng - right, lat - up, lng + right, lat + up];
 };
 const unique = (tiles: Iterable<Tile>) => [...new Map([...tiles].map((tile) => [`${tile.z}/${tile.x}/${tile.y}`, tile])).values()];
 
-/** via に沿ったタイル。点の間が長いほど、どこを通ったか分からないので幅を広げる */
-function along(via: Position[], z: number, mode: Mode): Tile[] {
+/** via に沿った帯を、四角の並びで返す。点の間が長いほど、どこを通ったか分からないので幅を広げる */
+function along(via: Position[], mode: Mode): Bounds[] {
   // 線路は駅の間で大きく曲がり、航路は沖へ大きくふくらむ
   const [least, most] = mode === 'train' ? [2, 30] : mode === 'ship' ? [2, 120] : [0.5, 30];
-  const tiles: Tile[] = [];
+  const boxes: Bounds[] = [];
   for (let i = 1; i < via.length; i++) {
     const [a, b] = [via[i - 1]!, via[i]!];
     const length = distance(a, b);
     const width = Math.min(least + length * 0.2, most);
     const steps = Math.max(1, Math.ceil(length / width));
-    for (let step = 0; step <= steps; step++) tiles.push(...tilesIn(around([a[0] + ((b[0] - a[0]) * step) / steps, a[1] + ((b[1] - a[1]) * step) / steps], width), z));
+    for (let step = 0; step <= steps; step++) boxes.push(around([a[0] + ((b[0] - a[0]) * step) / steps, a[1] + ((b[1] - a[1]) * step) / steps], width));
   }
-  return unique(tiles);
+  return boxes;
 }
 
 /** 線を、タイルの中の部分だけにする。タイルは隣と少し重なっているので、そのままつなぐと二重になる */
@@ -99,30 +102,11 @@ function clip(line: Point[]): Point[][] {
   return parts;
 }
 
-/** 線分を探しやすいよう、マス目に分けておく */
-class Grid<T> {
-  #cells = new Map<string, T[]>();
-  static readonly SIZE = 256;
-  static *cells(a: Point, b: Point, margin = 0) {
-    const cell = (n: number) => Math.floor(n / Grid.SIZE);
-    for (let x = cell(Math.min(a[0], b[0]) - margin); x <= cell(Math.max(a[0], b[0]) + margin); x++) for (let y = cell(Math.min(a[1], b[1]) - margin); y <= cell(Math.max(a[1], b[1]) + margin); y++) yield `${x}/${y}`;
-  }
-  add(a: Point, b: Point, item: T) {
-    for (const key of Grid.cells(a, b)) if (!this.#cells.get(key)?.push(item)) this.#cells.set(key, [item]);
-  }
-  near(at: Point, margin: number) {
-    return new Set([...Grid.cells(at, at, margin)].flatMap((key) => this.#cells.get(key) ?? []));
-  }
-  get cells() {
-    return this.#cells;
-  }
-}
-
 /** 線の集まりを、番号の付いた点でつながる道にする。crossing なら、同じ高さで交わる所もつなぐ */
 function connect(lines: { points: Point[]; tags: Record<string, string>; level: string }[], z: number, crossing: boolean): Way[] {
-  const numbers = new Map<string, number>();
+  const numbers = new Map<number, number>();
   const numberOf = (p: Point) => {
-    const key = `${p[0]}/${p[1]}`;
+    const key = p[0] * 2 ** 27 + p[1];
     return numbers.get(key) ?? numbers.set(key, numbers.size + 1).get(key)!;
   };
   interface Segment {
@@ -133,10 +117,10 @@ function connect(lines: { points: Point[]; tags: Record<string, string>; level: 
     /** 途中で別の道とつながる所 */
     joints: { t: number; at: Point }[];
   }
-  const grid = new Grid<Segment>();
+  const grid = new Grid<Segment>(CELL);
   const segments = lines.map(({ points, level }, line) => points.slice(1).map((b, i) => {
     const segment: Segment = { line, a: points[i]!, b, level, joints: [] };
-    grid.add(segment.a, b, segment);
+    grid.add([segment.a, b], segment);
     return segment;
   }));
   /** 何本の線の端があるか */
@@ -161,8 +145,7 @@ function connect(lines: { points: Point[]; tags: Record<string, string>; level: 
     if (!joined) loose.push({ line, level, end });
   }
   if (crossing) {
-    for (const [cell, inside] of grid.cells) for (let i = 1; i < inside.length; i++) for (let j = 0; j < i; j++) {
-      const [p, q] = [inside[i]!, inside[j]!];
+    for (const [p, q] of grid.pairs()) {
       if (p.line === q.line || p.level !== q.level) continue;
       const [px, py, qx, qy] = [p.b[0] - p.a[0], p.b[1] - p.a[1], q.b[0] - q.a[0], q.b[1] - q.a[1]];
       const cross = px * qy - py * qx;
@@ -171,15 +154,13 @@ function connect(lines: { points: Point[]; tags: Record<string, string>; level: 
       const [t, u] = [(ox * qy - oy * qx) / cross, (ox * py - oy * px) / cross];
       if (t < 0 || t > 1 || u < 0 || u > 1) continue;
       const at: Point = [Math.round(p.a[0] + px * t), Math.round(p.a[1] + py * t)];
-      // 同じ2本が、いくつかのマスに入っていることがある
-      if ([...Grid.cells(at, at)][0] !== cell) continue;
       p.joints.push({ t, at });
       q.joints.push({ t: u, at });
     }
   }
   const reach = (DROPPED * world(z)) / (2 * Math.PI * 6371 * Math.cos(Math.atan(Math.sinh(Math.PI * (1 - (2 * (lines[0]?.points[0]![1] ?? 0)) / world(z))))));
-  const gaps = new Grid<(typeof ends)[number]>();
-  for (const item of loose) gaps.add(item.end, item.end, item);
+  const gaps = new Grid<(typeof ends)[number]>(reach);
+  for (const item of loose) gaps.add([item.end, item.end], item);
   const wayOf = (points: Point[], tags: Record<string, string>): Way => ({ nodes: points.map(numberOf), geometry: points.map((p) => { const [lon, lat] = unproject(p, z); return { lon, lat }; }), tags });
   const bridges = z === FINEST ? [] : loose.flatMap(({ line, end }) => {
     const [next] = [...gaps.near(end, reach)].filter((other) => other.line !== line).map((other) => ({ ...other, far: Math.hypot(other.end[0] - end[0], other.end[1] - end[1]) })).filter(({ far }) => far <= reach).sort((a, b) => a.far - b.far);
@@ -267,15 +248,29 @@ export function tileAtlas(): Atlas {
   return {
     async ways(mode, via) {
       let z = FINEST;
-      let tiles = along(via, z, mode);
-      while (tiles.length > ENOUGH && z > 6) tiles = along(via, --z, mode);
+      const boxes = along(via, mode);
+      const cover = () => unique(boxes.flatMap((box) => [...tilesIn(box, z)]));
+      let tiles = cover();
+      while (tiles.length > ENOUGH && z > 6) {
+        z--;
+        tiles = cover();
+      }
+      // タイルは帯よりずっと広いことがあるので、帯にかからない道は落とす
+      const corners = ([west, south, east, north]: Bounds): Box => [project([west, north], z), project([east, south], z)];
+      const band = new Grid<Bounds>(EXTENT);
+      for (const box of boxes) band.add(corners(box), box);
+      const inBand = ({ points }: { points: Point[] }) => {
+        const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+        return band.within([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]).size > 0;
+      };
       const lineOf = (tags: Record<string, string>) => ({ lines, tags: feature }: Feature) => lines.map((points) => ({ points, tags: { ...tags, ...(mode === 'train' ? {} : { highway: highwayOf(feature), oneway: feature.oneway ? 'yes' : 'no' }) }, level: `${feature.brunnel ?? ''}${feature.layer ?? ''}`, reversed: feature.oneway === -1 }));
-      if (mode === 'train') return connect((await read(tiles, 'transportation', ({ class: kind }) => kind === 'rail' || kind === 'transit')).flatMap((feature) => lineOf(feature.tags.service ? { service: String(feature.tags.service) } : {})(feature)), z, false);
-      if (mode === 'ship') return connect((await read(tiles, 'transportation', ({ class: kind }) => kind === 'ferry')).flatMap(lineOf({})), z, false);
+      if (mode === 'train') return connect((await read(tiles, 'transportation', ({ class: kind }) => kind === 'rail' || kind === 'transit')).flatMap((feature) => lineOf(feature.tags.service ? { service: String(feature.tags.service) } : {})(feature)).filter(inBand), z, false);
+      if (mode === 'ship') return connect((await read(tiles, 'transportation', ({ class: kind }) => kind === 'ferry')).flatMap(lineOf({})).filter(inBand), z, false);
       const main = new RegExp(`^(${ROADS[mode]})$`);
       const near = [via[0]!, via.at(-1)!];
       const lines = (await read(tiles, 'transportation', (tags) => main.test(highwayOf(tags)) || (PREMISES.test(highwayOf(tags)) && tags.access !== 'no')))
         .flatMap(lineOf({}))
+        .filter(inBand)
         // 駅前や空港の構内の道は、両端のまわりだけ
         .filter(({ points, tags }) => main.test(tags.highway!) || near.some((p) => points.some((point, i) => {
           const at = unproject(point, z);

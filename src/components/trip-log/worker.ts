@@ -25,6 +25,9 @@ export type Answer =
 
 const post = (answer: Answer) => self.postMessage(answer);
 const atlas = tileAtlas();
+/** 新しく頼まれたら、前の補正はやめる */
+let latest = 0;
+class Stopped extends Error {}
 let records: ((from: string, to: string) => Records) | undefined;
 
 function daysOf({ trips, track, homes }: Records): Day[] {
@@ -48,6 +51,8 @@ function daysOf({ trips, track, homes }: Records): Day[] {
 
 self.onmessage = async ({ data }: MessageEvent<Ask>) => {
   const id = data.type === 'correct' ? data.id : undefined;
+  latest++;
+  const turn = latest;
   try {
     if (data.type === 'open') {
       records = openGoogle(await data.file.text());
@@ -55,10 +60,15 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
       if (!days.length) throw new Error('移動の記録が見つかりませんでした');
       post({ type: 'opened', days });
     } else {
-      const { legs, checks } = await buildLog(records!(data.from, data.to), atlas, (leg, done, all) => post({ type: 'leg', id: data.id, leg, done, all }));
+      const { legs, checks } = await buildLog(records!(data.from, data.to), atlas, async (leg, done, all) => {
+        post({ type: 'leg', id: data.id, leg, done, all });
+        await new Promise((next) => setTimeout(next));
+        if (turn !== latest) throw new Stopped();
+      });
       post({ type: 'done', id: data.id, checks: legs.map((_, i) => checks.filter(({ leg }) => leg === i).map(({ what }) => what)), geojson: toGeoJSON(legs) });
     }
   } catch (error) {
+    if (error instanceof Stopped) return;
     const message = error instanceof SyntaxError ? 'JSON として読めませんでした。ファイルを確かめてください' : error instanceof Error ? error.message : String(error);
     post({ type: 'error', id, message });
   }

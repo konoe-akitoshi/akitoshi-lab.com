@@ -175,8 +175,8 @@ function measure(recorded: number, drawn: Drawn | undefined, straight: number) {
   return { km: recorded, check: `線（${round(drawn.km)}km）が、記録（${round(recorded)}km）より長い。遠回りしているかもしれない` };
 }
 
-/** onLeg は、1区間できるたびに呼ばれる。done は、載せなかったものも含めて済んだ数 */
-export async function buildLog({ stays, trips, cars, track, homes }: Records, atlas: Atlas, onLeg?: (leg: Leg, done: number, all: number) => void): Promise<Log> {
+/** onLeg は、1区間できるたびに呼ばれる。done は、載せなかったものも含めて済んだ数。途中でやめるときは、ここで投げる */
+export async function buildLog({ stays, trips, cars, track, homes }: Records, atlas: Atlas, onLeg?: (leg: Leg, done: number, all: number) => void | Promise<void>): Promise<Log> {
   const nearHome = (p: Position) => homes.some((home) => distance(home, p) < HOME_RADIUS);
   const stayBetween = (from?: string, to?: string) =>
     (from ? stays : stays.toReversed()).find((stay) => (!from || minutes(from, stay.start) >= 0) && (!to || minutes(stay.end, to) >= 0));
@@ -241,7 +241,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
       ...(drawn?.flight && { flight: drawn.flight }), ...(drawn?.borrowed && { borrowed: drawn.borrowed }),
       ...(notes.length && { note: notes.join('。') }), via, ...(track && { track }), path: drawn?.path ?? via,
     });
-    onLeg?.(legs.at(-1)!, i + 1, moves.length);
+    await onLeg?.(legs.at(-1)!, i + 1, moves.length);
   }
   return { legs, checks };
 }
