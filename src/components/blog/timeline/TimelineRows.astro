@@ -38,21 +38,21 @@ const lines = (i: number) => {
 
 {rows.map((row, i) => row.kind === 'stop' ? (
   <li class="row stop" style={lines(i)}>
-    <span class="time"><time class="clock">{row.time}</time>{row.departs && <span class="departs">–<time>{row.departs}</time></span>}</span>
+    <span class="time"><time class="clock">{row.time}</time><span class="departs">{row.departs && <>–<time>{row.departs}</time></>}</span></span>
     <span class="line"><span class="dot" /></span>
     <a class="place" href={mapUrl(row.name)}>{row.name}</a>
   </li>
 ) : row.kind === 'date' ? (
   <li class="row date" style={lines(i)}>
-    <span class="time"><time class="clock font-bold" datetime={row.date}>{row.label}</time></span>
+    <span class="time"><time class="clock font-bold" datetime={row.date}>{row.label}</time><span class="departs" /></span>
     <span class="line" />
-    {row.departs && <span class="departs"><time>{row.departs}</time> 発</span>}
+    {row.departs && <span class="note"><time>{row.departs}</time> 発</span>}
   </li>
 ) : row.kind === 'move' ? (
   <li class="between">
     <button type="button" class="move" data-leg={row.leg} aria-pressed="false" style={{ color: modes[row.mode].color }}>
       <span class={icons[row.mode]} data-icon={row.mode} role="img" aria-label={modes[row.mode].label} />
-      <strong class="distance">{row.distance}</strong>
+      <strong>{row.distance}</strong>
       <span class="duration">{row.duration}</span>
     </button>
   </li>
@@ -60,13 +60,15 @@ const lines = (i: number) => {
   <li>
     <details>
       <summary class="between" style={{ '--before': lineOf(row.modes[0]), '--after': lineOf(row.modes[0]) }}>
+        <span class="time"><span class="clock" /><span class="departs" /></span>
         <span class="line" />
         <span class="move">
           <span class="modes">
             {[...new Set(row.modes)].map((mode) => <span class={icons[mode]} style={{ color: modes[mode].color }} role="img" aria-label={modes[mode].label} />)}
           </span>
-          <strong class="distance">{row.distance}</strong>
-          <span class="duration"><span class="sr-only">途中の移動</span>{row.modes.length}回<span class="chevron i-mdi:chevron-down" aria-hidden="true" /></span>
+          <strong>{row.distance}</strong>
+          <span class="duration"><span class="sr-only">途中の</span>{row.places}か所</span>
+          <span class="chevron i-mdi:chevron-down" aria-hidden="true" />
         </span>
       </summary>
       <ol class="m-0 p-0 list-none"><Astro.self rows={row.rows} /></ol>
@@ -77,10 +79,8 @@ const lines = (i: number) => {
 <style>
   .row {
     display: grid;
-    grid-template-columns: var(--time) var(--rail) minmax(0, 1fr);
+    grid-template-columns: auto auto minmax(0, 1fr);
     align-items: center;
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
   }
 
   .stop {
@@ -91,24 +91,52 @@ const lines = (i: number) => {
     height: 1.75rem;
   }
 
+  /* 見えない見本を同じ所に置き、どの行でも時刻の幅をそろえる */
+  .clock::after,
+  .departs::after {
+    content: var(--sample);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre;
+  }
+
   .time {
+    display: flex;
+    align-items: baseline;
+    padding-right: var(--gap);
     white-space: nowrap;
   }
 
-  /* 9:03 と 11:18 の「:」が縦にそろうよう、右にそろえる。幅は「00:00」の分 */
+  /* 9:03 と 11:18 の「:」が縦にそろうよう、右にそろえる */
   .clock {
-    display: inline-block;
-    min-width: 2.375em;
+    --sample: '00:00';
     text-align: right;
   }
 
+  /* 日付の行は太字でも、幅は時刻に合わせる */
+  .clock::after {
+    font-weight: 400;
+  }
+
   .departs {
+    --sample: '–00:00';
+  }
+
+  .departs:empty {
+    align-self: start;
+  }
+
+  .departs,
+  .note {
     color: var(--colors-gray-600);
     font-size: 0.75rem;
   }
 
   /* 線は行の上下いっぱいに引き、次の行の線につなげる */
   .line {
+    width: calc(0.75rem + var(--gap));
     position: relative;
     align-self: stretch;
     display: grid;
@@ -135,12 +163,14 @@ const lines = (i: number) => {
     text-decoration-color: currentColor;
   }
 
-  :is(.place, .move):focus-visible,
-  summary:focus-visible .move {
+  /* 移動の枠は、見えるボタンの形に合わせる */
+  .place:focus-visible,
+  .move:focus-visible::before,
+  summary:focus-visible .move::before {
     outline: 2px solid var(--focus);
   }
 
-  /* 高さがないので、枠は中の文字のまわりに出す */
+  .move:focus-visible,
   summary:focus-visible {
     outline: none;
   }
@@ -159,16 +189,18 @@ const lines = (i: number) => {
     translate: 0 0.875rem;
   }
 
+  /* 右端を、地図と書き出しボタンの右端にそろえる */
   .move {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex: none;
     align-items: center;
     gap: 0.375rem;
     height: var(--pitch);
-    margin: 0 -0.5rem 0 0;
+    margin: 0;
     padding: 0 0.5rem;
     border: 0;
-    border-radius: var(--radius-md);
     background: none;
     font: inherit;
     font-size: 0.875rem;
@@ -182,30 +214,57 @@ const lines = (i: number) => {
     gap: 0.125rem;
   }
 
+  /* アイコンの絵は枠より少し小さいので、見た目の余白が文字の側とそろうよう、左右を詰める */
+  .move > [role='img'],
+  .modes {
+    margin: 0 -0.125rem;
+  }
+
   .move [role='img'] {
-    font-size: 1.0625rem;
+    font-size: 1rem;
   }
 
   .move strong {
     font-weight: 600;
   }
 
-  /* 距離の右端と、時間の左端を、どの行でも同じ所にそろえる。幅は「000km」と「00時間00分」の分 */
-  .distance {
-    min-width: 2.8125em;
-    text-align: right;
-  }
-
   .duration {
-    width: var(--duration);
-    text-align: left;
     color: var(--colors-gray-600);
     font-size: 0.75rem;
   }
 
-  .move:hover,
-  .move[aria-pressed='true'] {
+  /* 押せる範囲は行の高さいっぱい、見える地は上下の地名から離す */
+  .move::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    height: 1.5rem;
+    margin-block: auto;
+    border-radius: var(--radius-md);
+  }
+
+  /* まとめた行は、中を開けると分かるよう、いつもボタンの形を見せる */
+  .move:active::before,
+  .move[aria-pressed='true']::before,
+  summary .move::before {
     background: var(--hover);
+  }
+
+  /* 地図が寄っている移動は、載せただけの行や、まとめた行と見分けられるよう、一段濃くする */
+  .move[aria-pressed='true']::before {
+    filter: brightness(0.94);
+  }
+
+  /* 指で押したあとに残らないよう、マウスのときだけにする */
+  @media (hover: hover) {
+    .move:hover::before {
+      background: var(--hover);
+    }
+
+    summary:hover .move::before {
+      filter: brightness(0.97);
+    }
   }
 
   summary {
@@ -213,12 +272,17 @@ const lines = (i: number) => {
     cursor: pointer;
   }
 
+  /* 狭い幅でアイコンが多いとき、はみ出さずに左の空きへ重ねる */
+  summary .move {
+    margin-left: -3rem;
+  }
+
   summary::-webkit-details-marker {
     display: none;
   }
 
   summary .line {
-    display: none;
+    margin-right: auto;
   }
 
   /* 開いたら、見出しは1行分の高さを取り、線を中の行へつなげる。見出しの位置は閉じているときと変えない */
@@ -227,19 +291,13 @@ const lines = (i: number) => {
     height: var(--pitch);
   }
 
-  details[open] > summary .line {
-    display: block;
-    width: var(--rail);
-    margin: 0 auto 0 var(--time);
-  }
-
   details[open] > summary .move {
     margin-top: calc(var(--pitch) / -2);
   }
 
   .chevron {
-    margin-left: 0.125rem;
-    vertical-align: middle;
+    /* 絵の左右にある空きの分を詰める */
+    margin: 0 -0.25rem;
     font-size: 1.125rem;
   }
 

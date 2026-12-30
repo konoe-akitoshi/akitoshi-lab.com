@@ -13,7 +13,7 @@ export type Row =
   | { kind: 'stop'; time: string; name: string; /** 着いた所からそのまま次へ動いた時刻 */ departs?: string }
   | { kind: 'move'; /** legs の何番目か */ leg: number; mode: Mode; distance: string; duration: string }
   | { kind: 'date'; date: string; label: string; /** 日付が変わったあとに動き出した時刻 */ departs?: string; /** 線の色。途中で日付が変わった移動か、次の移動 */ mode?: Mode }
-  | { kind: 'fold'; modes: Mode[]; distance: string; rows: Row[] };
+  | { kind: 'fold'; modes: Mode[]; distance: string; /** 途中で寄った所の数。同じ所は1つに数える */ places: number; rows: Row[] };
 
 const dayFormat = new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
 const dayOf = (time: string) => time.slice(0, 10);
@@ -79,11 +79,13 @@ function fold(rows: Row[], legs: Leg[], isSmall: (leg: Leg) => boolean): Row[] {
       end = j;
     }
     if (rows[i]!.kind === 'move' && run.length > 1) {
+      const inside = rows.slice(i, end + 1);
       folded.push({
         kind: 'fold',
         modes: run.map(({ mode }) => mode),
         distance: distanceOf(run.reduce((sum, { km }) => sum + km, 0)),
-        rows: rows.slice(i, end + 1),
+        places: new Set(inside.flatMap((row) => (row.kind === 'stop' ? [row.name] : []))).size,
+        rows: inside,
       });
       i = end + 1;
     } else folded.push(rows[i++]!);
