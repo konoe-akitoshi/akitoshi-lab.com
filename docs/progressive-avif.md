@@ -62,7 +62,7 @@ avifenc --codec aom --layered -s 6 \
 
 ### 配置と役割分担
 
-写真は `src/assets/img/gallery/` に置くだけで、トップの背景とギャラリーの両方に載る（`src/data/gallery.ts` が `import.meta.glob` で拾う）。
+写真は `src/assets/img/gallery/` に置くだけで、ギャラリーとトップの背景の候補の両方に載る。背景は最初の1枚だけを HTML に入れ、残りは表示後に `/backgrounds.json` から選ぶ（`src/data/gallery.ts` が `import.meta.glob` で拾う）。
 
 | 用途 | 画像 | 作り方 |
 |---|---|---|

@@ -16,7 +16,7 @@ headers = { Cache-Control = "public, max-age=60, stale-while-revalidate=86400" }
 # /_build/（Astro が作る CSS や JS）には書かない。ここの指定は 404 にも付くので、公開の切り替え中に古い Pod が返した 404 が
 # Cloudflare に長く残り、CSS や JS が読めなくなる。書かなければ、あるファイルは1年、404 は no-cache になる
 
-# URL が変わらない共有画像: 書かないと拡張子の既定で1年キャッシュされ、題名やデザインを変えても古いまま残る
+# URL が変わらない共有画像と、トップの背景の一覧: 書かないと拡張子の既定で1年キャッシュされ、題名やデザインを変えても古いまま残る
 [[advanced.headers]]
-source = "/{blog/*/og.jpg,img/**}"
+source = "/{blog/*/og.jpg,img/**,backgrounds.json}"
 headers = { Cache-Control = "public, max-age=60, stale-while-revalidate=86400" }

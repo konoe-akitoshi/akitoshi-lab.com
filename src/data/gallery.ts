@@ -21,10 +21,10 @@ export interface Photo {
 }
 
 /** 写真を並び順ランダムで返す（順番はビルドごとに変わる） */
-export async function getPhotos(widths: number[]): Promise<Photo[]> {
+export async function getPhotos(widths: number[], quality = 60): Promise<Photo[]> {
   const photos = await Promise.all(
     Object.entries(files).map(async ([path, image]) => {
-      const optimized = await getImage({ src: image, widths, width: widths.at(-1), format: 'avif', quality: 60, layout: 'none' });
+      const optimized = await getImage({ src: image, widths, width: widths.at(-1), format: 'avif', quality, layout: 'none' });
       return {
         title: path.split('/').pop()!.replace(/\.\w+$/, ''),
         src: optimized.src,
@@ -42,3 +42,6 @@ export async function getPhotos(widths: number[]): Promise<Photo[]> {
   }
   return photos;
 }
+
+/** トップの背景の候補。文字の後ろに敷くので画質は控えめ。3840 は 4K の画面用 */
+export const getBackgrounds = () => getPhotos([960, 1440, 1920, 2560, 3840], 45);

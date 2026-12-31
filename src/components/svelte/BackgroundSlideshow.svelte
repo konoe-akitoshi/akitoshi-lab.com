@@ -1,44 +1,43 @@
 <script>
   import { onMount } from 'svelte';
 
-  /** @type {{ photos: import('../../data/gallery').Photo[] }} */
-  let { photos = [] } = $props();
+  /** @type {{ first: import('../../data/gallery').Photo, listUrl: string }} */
+  const { first, listUrl } = $props();
 
-  // 初期値をローカル配列にコピー（Svelte 5警告回避 + 不変性保証）
-  const initialImages = [...photos];
-  const imageCount = initialImages.length;
+  // 1回の表示で流す枚数。最初の1枚は HTML に入り、残りは開くたびに候補から選ぶ
+  const SLIDES = 7;
+  let images = $state.raw([first]);
 
   // 2スロット交互方式：表示中の画像のsrcを変更しない
-  let slotA = $state.raw(initialImages[0]);
+  let slotA = $state.raw(images[0]);
   // 2枚目以降は1枚目が表示されてから読み込む（同時に読むと1枚目の表示が遅れる）
   let slotB = $state.raw();
   let activeSlot = $state('A');
   let transitioning = $state(false);
-  let nextIndex = $state(2 % (imageCount || 1));
+  let nextIndex = $state(0);
 
   let firstImage;
 
-  // object-fit: cover で画面を埋めるため、縦長の画面では高さ側から幅が決まる（写真は主に 3:2）
-  const SIZES = 'max(100vw, 150vh)';
+  // object-fit: cover で画面を埋めるため、画面の高さ側から幅が決まることがある（写真は主に 3:2）。
+  // 縦長の画面は画素密度が高く、そのままだとスマホに 4K 用が届くので半分に見積もる
+  const SIZES = '(orientation: portrait) 75vh, max(100vw, 150vh)';
 
   const duration = 10000;
   const transitionDuration = 2000;
 
   // インジケーター用
   const currentIndex = $derived(
-    initialImages.indexOf(activeSlot === 'A' ? slotA : slotB)
+    images.indexOf(activeSlot === 'A' ? slotA : slotB)
   );
 
   onMount(() => {
-    if (imageCount <= 1) return;
-
     let timerId = null;
     let active = true;
 
     const preload = (i) => {
       const image = new Image();
       image.sizes = SIZES;
-      image.srcset = initialImages[i].srcset;
+      image.srcset = images[i].srcset;
     };
 
     const next = () => {
@@ -54,9 +53,9 @@
 
           requestAnimationFrame(() => {
             if (!active) return;
-            if (activeSlot === 'A') slotB = initialImages[nextIndex];
-            else slotA = initialImages[nextIndex];
-            nextIndex = (nextIndex + 1) % imageCount;
+            if (activeSlot === 'A') slotB = images[nextIndex];
+            else slotA = images[nextIndex];
+            nextIndex = (nextIndex + 1) % images.length;
             preload(nextIndex);
             next();
           });
@@ -64,9 +63,23 @@
       }, duration);
     };
 
-    const start = () => {
+    const pick = (list, count) => {
+      const rest = list.filter((photo) => photo.src !== first.src);
+      for (let i = 0; i < Math.min(count, rest.length); i++) {
+        const j = i + Math.floor(Math.random() * (rest.length - i));
+        [rest[i], rest[j]] = [rest[j], rest[i]];
+      }
+      return rest.slice(0, count);
+    };
+
+    const start = async () => {
+      // 一覧が読めなければ、最初の1枚を出したままにする
+      const list = await fetch(listUrl).then((r) => (r.ok ? r.json() : [])).catch(() => []);
       if (!active) return;
-      slotB = initialImages[1];
+      images = [first, ...pick(list, SLIDES - 1)];
+      if (images.length <= 1) return;
+      nextIndex = 2 % images.length;
+      slotB = images[1];
       next();
     };
     if (firstImage?.complete) start();
@@ -78,8 +91,8 @@
   });
 </script>
 
-{#if initialImages.length > 0}
-  <div class="slideshow" style="--t:{transitionDuration}ms;--d:{duration}ms;background:center/cover url({initialImages[0].placeholder})">
+{#if first}
+  <div class="slideshow" style="--t:{transitionDuration}ms;--d:{duration}ms;background:center/cover url({first.placeholder})">
     <img
       bind:this={firstImage}
       src={slotA.src}
@@ -103,13 +116,15 @@
       class:fading={activeSlot === 'A' && transitioning}
       decoding="async"
     />
-    <div class="dots">
-      {#each initialImages as _, i}
-        <div class="dot" class:active={i === currentIndex}>
-          {#if i === currentIndex && !transitioning}<span></span>{/if}
-        </div>
-      {/each}
-    </div>
+    {#if images.length > 1}
+      <div class="dots">
+        {#each images as _, i}
+          <div class="dot" class:active={i === currentIndex}>
+            {#if i === currentIndex && !transitioning}<span></span>{/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
   </div>
 {/if}
 

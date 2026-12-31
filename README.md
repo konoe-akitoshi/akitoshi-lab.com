@@ -25,7 +25,7 @@
 | `src/data/` | SNS・経歴・訪問記録・ギャラリーなどのデータ |
 | `src/components/`, `src/components/svelte/` | 部品 |
 | `src/icons/` | 独自アイコン（`i-lab-<name>`）。[README](src/icons/README.md) |
-| `src/assets/img/` | ビルド時に最適化する画像。写真は `gallery/` に置くだけで載る |
+| `src/assets/img/` | ビルド時に最適化する画像。写真は `gallery/` に置くだけで、ギャラリーとトップの背景の候補（開くたびに7枚を選ぶ）に載る |
 | `sws.toml` | 配信サーバー（static-web-server）のキャッシュ設定 |
 | `cloudflare/failover-worker/` | 自宅サーバー停止時に Vercel へ切り替える Worker。[README](cloudflare/failover-worker/README.md) |
 

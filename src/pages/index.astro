@@ -3,9 +3,9 @@ import Layout from '../layouts/Layout.astro';
 import BackgroundSlideshow from '../components/svelte/BackgroundSlideshow.svelte';
 import { Image } from 'astro:assets';
 import Avatar from '../assets/img/avatar.webp';
-import { getPhotos } from '../data/gallery';
+import { getBackgrounds } from '../data/gallery';
 
-const photos = await getPhotos([1280, 1920, 2560]);
+const [firstPhoto] = await getBackgrounds();
 ---
 
 <Layout
@@ -18,7 +18,7 @@ const photos = await getPhotos([1280, 1920, 2560]);
   useMainWrapper={false}
   bodyClass="m-0 p-0 font-mono bg-black overflow-x-hidden overflow-y-auto"
 >
-  <BackgroundSlideshow {photos} client:load />
+  <BackgroundSlideshow first={firstPhoto} listUrl="/backgrounds.json" client:load />
   
   <header class="fixed top-0 w-full text-left bg-transparent p-4 lg:p-8 z-1000 grid place-items-start">
     <a href="https://akitoshi-lab.com/" class="text-white no-underline text-base lg:text-lg">
