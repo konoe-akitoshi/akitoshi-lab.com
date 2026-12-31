@@ -88,7 +88,7 @@ draft: true                    # 任意。本番に出さない
 | :-- | :-- |
 | 各ページに必要な CSS だけを HTML に埋め込み、共通 CSS は後から読む | `beasties`（`integrations/critical-css.mjs`） |
 | 画面サイズ別の画像をビルド時に生成 | `astro:assets` の `<Image>` / `getImage()` |
-| 写真が届くまでのぼかし画像 | `src/lib/lqip.ts` |
+| 写真が届くまでのぼかし画像 | `src/lib/lqip.ts`（作ったものは `node_modules/.astro/lqip/` に残し、写真が変わるまで使い回す） |
 | HTML は古い版を即座に返しつつ裏で更新 | `sws.toml` ＋ Cloudflare の Cache Rule |
 
 変更するときの注意:

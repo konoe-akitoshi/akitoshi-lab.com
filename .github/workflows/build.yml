@@ -30,7 +30,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: node_modules/.astro
-          key: astro-images-${{ hashFiles('bun.lock', 'astro.config.mjs', 'src/assets/**', 'src/content/**') }}
+          key: astro-images-${{ hashFiles('bun.lock', 'astro.config.mjs', 'src/lib/lqip.ts', 'src/assets/**', 'src/content/**') }}
           restore-keys: astro-images-
 
       - name: Build
@@ -89,5 +89,3 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
