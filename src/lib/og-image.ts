@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
@@ -23,6 +24,25 @@ const TITLE_SIZES = [88, 76, 68, 58];
 // 記事ページの紙面と題名の色に合わせる
 const color = { page: '#ffffff', title: '#111827' };
 
+/**
+ * 旅行記のほかの記事。岩波文庫のカバーが落ち着いて見える理由を借りて組む。
+ * - 強いのは題名の色の帯だけにする。文章とサイト名は、細く小さくする
+ * - 横長の紙をいっぱいに使わず、題名と文章は左右の余白（side）を広く取って寄せる
+ * - 題名の下端と文章の上端は、紙の高さを黄金比で分ける2本の線に合わせる。題名は行が増えたら
+ *   上に伸ばし、紙の余白（margin）まで届いたら下に伸ばす
+ * - 文章は題名と左を揃えず、余白の内側の幅を黄金比で分ける線まで右へずらす
+ * - サイト名は、寄せた幅に合わせず、紙全体の右下の隅に、アイコンごと90度倒して小さく灰色で置く
+ * - 文字の大きさは、題名の長さや写真の有無で変えない
+ * 写真があれば、題名を左下に、サイト名を右下の角の小さな黒い欠けに置く
+ */
+/** margin は紙の端からの余白、side は写真がないときの題名と文章の左右の余白（左に寄せた黄金らせんが、題名の頭から入って文章へ巻き込む位置） */
+const COVER = { margin: 58, side: 180 };
+/** 題名は省略しない。maxLines は、文章に重ならずに入る行数 */
+const TITLE = { size: 56, side: 16, maxLines: 4, letterSpacing: 0.03 };
+/** 写真がないときの文章。題名の帯より目立たないよう、細い字を小さく、行間を広く組む */
+const LEAD = { size: 28, maxWidth: 530, maxLines: 3, lineHeight: 1.9 };
+const GOLDEN = 0.618;
+
 type Style = Record<string, string | number>;
 type Node = { type: string; props: Record<string, unknown> };
 
@@ -36,7 +56,7 @@ const require = createRequire(import.meta.url);
 let fonts: Promise<Font[]> | undefined;
 const loadFonts = () =>
   (fonts ??= Promise.all(
-    ([400, 700] as const).flatMap((weight) =>
+    ([400, 500, 700] as const).flatMap((weight) =>
       ['latin', 'japanese'].map(async (name) => ({
         name,
         weight,
@@ -57,37 +77,48 @@ const phraseParser = loadDefaultJapaneseParser();
 /** 文字の幅の目安（全角を1とする） */
 const widthOf = (text: string) => [...text].reduce((sum, char) => sum + (char.charCodeAt(0) < 256 ? 0.6 : 1), 0);
 
-function countLines(phrases: string[], size: number) {
-  let lines = 1;
-  let x = 0;
+/** 文節に分ける。英単語の間の空白は、前の語に付けて残す */
+const phrasesOf = (text: string) =>
+  phraseParser.parse(withoutEmoji(text)).flatMap((phrase) => phrase.match(/\S+\s*|\s+/g) ?? []);
+
+function breakLines(phrases: string[], size: number, maxWidth = TITLE_WIDTH): string[] {
+  const lines = [''];
   for (const phrase of phrases) {
-    const width = widthOf(phrase) * size;
-    if (x > 0 && x + width > TITLE_WIDTH) {
-      lines++;
-      x = 0;
-    }
-    x += width;
+    if (lines.at(-1) && widthOf(lines.at(-1) + phrase) * size > maxWidth) lines.push('');
+    lines[lines.length - 1] += phrase;
   }
   return lines;
 }
 
+/** 最後の行だけ短く残らないよう、行数が増えない範囲で幅を詰めて折り返す */
+function balancedLines(phrases: string[], size: number, maxWidth: number): string[] {
+  let lines = breakLines(phrases, size, maxWidth);
+  for (let width = maxWidth; width > size; width -= size / 2) {
+    const narrower = breakLines(phrases, size, width);
+    if (narrower.length > lines.length || narrower.some((line) => widthOf(line) * size > width)) break;
+    lines = narrower;
+  }
+  return lines;
+}
+
+/** maxLines に収まらなければ、最後を「…」で切る */
+function clamp(phrases: string[], size: number, maxLines: number, maxWidth = TITLE_WIDTH): string[] {
+  if (breakLines(phrases, size, maxWidth).length <= maxLines) return phrases;
+  let shown = phrases;
+  while (shown.length > 1 && breakLines([...shown, '…'], size, maxWidth).length > maxLines) shown = shown.slice(0, -1);
+  return [...shown, '…'];
+}
+
 /** 題名を文節で折り返し、maxLines に収まるいちばん大きい文字で組む。収まらなければ最後を「…」で切る */
 function titleBlock(text: string, maxLines: number, textColor: string): Node {
-  // 英単語の間の空白は、前の語に付けて残す
-  const phrases = phraseParser.parse(withoutEmoji(text)).flatMap((phrase) => phrase.match(/\S+\s*|\s+/g) ?? []);
+  const phrases = phrasesOf(text);
   const fits = (size: number) =>
-    countLines(phrases, size) <= maxLines &&
+    breakLines(phrases, size).length <= maxLines &&
     phrases.every((phrase) => widthOf(phrase) * size <= TITLE_WIDTH);
   const size = TITLE_SIZES.find(fits) ?? TITLE_SIZES[TITLE_SIZES.length - 1]!;
-
-  let shown = phrases;
-  if (countLines(phrases, size) > maxLines) {
-    while (shown.length > 1 && countLines([...shown, '…'], size) > maxLines) shown = shown.slice(0, -1);
-    shown = [...shown, '…'];
-  }
   return box(
     { flexWrap: 'wrap', justifyContent: 'center', width: TITLE_WIDTH, fontSize: size, fontWeight: 700, lineHeight: LINE_HEIGHT, color: textColor },
-    ...shown.map((phrase) => box({ whiteSpace: 'pre-wrap', maxWidth: TITLE_WIDTH }, phrase)),
+    ...clamp(phrases, size, maxLines).map((phrase) => box({ whiteSpace: 'pre-wrap', maxWidth: TITLE_WIDTH }, phrase)),
   );
 }
 
@@ -145,6 +176,88 @@ const photoLayout = (title: string, icon: string, photo: string): Node =>
     ),
   );
 
+/**
+ * 帯の色。色相を記事ごとに散らし、どの色相でも黒い文字が読める明るさに揃える。
+ * 共有した後の画像が変わらないよう、乱数でなく記事の名前から決める
+ */
+const bandColorOf = (id: string) =>
+  `hsl(${createHash('sha256').update(id).digest().readUInt16BE() % 360}, 75%, 75%)`;
+
+/** 色の帯に載せた題名。行の頭を揃え、行の帯どうしはつなげる。left から始めて、紙の右の余白まで使える */
+function titleBand(title: string, background: string, left: number): Node {
+  const { size, side, maxLines, letterSpacing } = TITLE;
+  // 字間と、帯の左右の余白を引いた幅
+  const maxWidth = (OG_SIZE.width - left - COVER.margin - side * 2) / (1 + letterSpacing);
+  return box(
+    { flexDirection: 'column', alignItems: 'flex-start', fontSize: size, fontWeight: 500, letterSpacing: `${letterSpacing}em`, lineHeight: 1.2, color: color.title },
+    ...balancedLines(clamp(phrasesOf(title), size, maxLines, maxWidth), size, maxWidth).map((line) =>
+      box({ padding: `0 ${side}px 8px`, background, whiteSpace: 'pre' }, line.trimEnd()),
+    ),
+  );
+}
+
+/** アイコンとサイト名。大きさは文字に合わせる */
+const iconSizeOf = (fontSize: number) => Math.round(fontSize * 1.5);
+const siteMark = (icon: string, fontSize: number, style: Style): Node => {
+  const iconSize = iconSizeOf(fontSize);
+  return box(
+    { position: 'absolute', alignItems: 'center', gap: Math.round(fontSize * 0.4), fontSize, lineHeight: 1, letterSpacing: '0.03em', ...style },
+    { type: 'img', props: { src: icon, width: iconSize, height: iconSize, style: { borderRadius: iconSize } } },
+    // 字の上に空きがあり、中央に揃えるとアイコンより下がって見える
+    box({ marginTop: -fontSize * 0.14 }, 'Akitoshi Lab.'),
+  );
+};
+
+/** 一覧と同じく、説明の最初の一文を「」で囲む。「 の左の空きは詰めて、行の頭を揃える */
+function leadBlock(description: string): Node {
+  const { size, maxWidth, maxLines, lineHeight } = LEAD;
+  const phrases = clamp(phrasesOf(`${description.split('。')[0]}」`), size, maxLines, maxWidth);
+  return box(
+    { flexDirection: 'column', fontSize: size, lineHeight, color: color.title },
+    ...balancedLines(phrases, size, maxWidth).map((line, i) =>
+      box({ whiteSpace: 'pre', marginLeft: i === 0 ? -size / 2 : 0 }, (i === 0 ? '「' : '') + line.trimEnd()),
+    ),
+  );
+}
+
+/** 写真があれば全面に敷く。なければ題名と文章を離して置く */
+function defaultLayout(post: Post, icon: string, photo: string | undefined): Node {
+  const { margin, side } = COVER;
+  const title = titleBand(post.data.title, bandColorOf(post.id), photo ? margin : side);
+  if (photo) {
+    return box(
+      { position: 'relative', width: '100%', height: '100%', backgroundImage: `url(${photo})` },
+      box({ position: 'absolute', left: margin, bottom: margin }, title),
+      // X は画像の角を丸く切るので、角の側の余白を広くして文字が欠けないようにする
+      siteMark(icon, 20, { bottom: 0, right: 0, padding: '7px 28px 12px 10px', background: '#181A1B', color: '#ffffff' }),
+    );
+  }
+  return box(
+    { position: 'relative', width: '100%', height: '100%', background: color.page },
+    box(
+      { position: 'absolute', left: side, top: margin, minHeight: OG_SIZE.height * (1 - GOLDEN) - margin, alignItems: 'flex-end' },
+      title,
+    ),
+    // 行間の半分だけ上げて、文字の上端を線に合わせる
+    box(
+      {
+        position: 'absolute',
+        left: side + (OG_SIZE.width - side * 2) * (1 - GOLDEN),
+        top: OG_SIZE.height * GOLDEN - (LEAD.size * (LEAD.lineHeight - 1)) / 2,
+      },
+      leadBlock(post.data.description),
+    ),
+    // 右下を軸に右へ倒すと、高さ（アイコンの大きさ）の分だけ軸の右に出る
+    siteMark(icon, 18, {
+      right: margin + iconSizeOf(18),
+      bottom: margin,
+      transform: 'rotate(90deg)',
+      transformOrigin: 'bottom right',
+      color: '#6b7280',
+    }),
+  );
+}
+
 /** 記事の写真の場所。cover を先頭に、本文の写真を出てくる順に並べる */
 function photosOf(post: Post): string[] {
   if (!post.filePath) return [];
@@ -162,10 +275,9 @@ function photosOf(post: Post): string[] {
 const cropped = (path: string, width: number, height: number) =>
   sharp(path).rotate().resize(width, height, { fit: 'cover' });
 
-async function loadPhoto(post: Post): Promise<string | undefined> {
+async function loadPhoto(post: Post): Promise<Buffer | undefined> {
   if (!post.data.cover) return undefined;
-  const data = await cropped(photosOf(post)[0]!, OG_SIZE.width, OG_SIZE.height).jpeg({ quality: 90 }).toBuffer();
-  return dataUri('jpeg', data);
+  return cropped(photosOf(post)[0]!, OG_SIZE.width, OG_SIZE.height).jpeg({ quality: 90 }).toBuffer();
 }
 
 /** 写真を敷き詰めるときの [列, 行]。枚数が足りる中で、いちばん多いものを使う */
@@ -206,19 +318,25 @@ async function collage(posts: Post[]): Promise<string | undefined> {
   return undefined;
 }
 
-/** default の cover は作り込んだ絵として扱い、文字を重ねずそのまま使う */
-export const usesCoverAsIs = (post: Post) => Boolean(post.data.cover) && templateOf(post) === 'default';
+const titleLayout = (title: string, icon: string, photo: string | undefined): Node =>
+  photo ? photoLayout(title, icon, photo) : pageLayout(title, icon);
 
-export const renderOgImage = async (post: Post) => renderImage(post.data.title, await loadPhoto(post));
-
-export const renderTagOgImage = async (tag: string, posts: Post[]) => renderImage(`#${tag}`, await collage(posts));
-
-async function renderImage(title: string, photo: string | undefined): Promise<Buffer> {
-  const [icon, fonts] = await Promise.all([loadAvatar(), loadFonts()]);
-  const root = box(
-    { width: '100%', height: '100%', fontFamily: 'latin, japanese' },
-    photo ? photoLayout(title, icon, photo) : pageLayout(title, icon),
+export async function renderOgImage(post: Post): Promise<Buffer> {
+  const [icon, photo] = await Promise.all([loadAvatar(), loadPhoto(post)]);
+  const uri = photo && dataUri('jpeg', photo);
+  return renderImage(
+    templateOf(post) === 'travel'
+      ? titleLayout(post.data.title, icon, uri)
+      : defaultLayout(post, icon, uri),
   );
+}
+
+export const renderTagOgImage = async (tag: string, posts: Post[]) =>
+  renderImage(titleLayout(`#${tag}`, await loadAvatar(), await collage(posts)));
+
+async function renderImage(layout: Node): Promise<Buffer> {
+  const fonts = await loadFonts();
+  const root = box({ width: '100%', height: '100%', fontFamily: 'latin, japanese' }, layout);
   const svg = await satori(root as Parameters<typeof satori>[0], { ...OG_SIZE, fonts });
   return sharp(Buffer.from(svg)).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
 }
