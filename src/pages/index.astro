@@ -33,8 +33,8 @@ const [firstPhoto] = await getBackgrounds();
   </footer>
 
   {/* HPの層。挨拶と、各ページへの入口。最初に目に入るように、縦の真ん中に置く */}
-  <div class="fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:gap-3 lg:p-6 z-1001">
-    <p class="trim mt-2 mb-3 lg:mt-1 lg:mb-4 text-center text-balance text-lg lg:text-2xl">Hi👋 I'm Akitoshi Saeki.</p>
+  <div class="menu fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:min-w-80 lg:max-w-96 lg:gap-3 lg:p-6 z-1001">
+    <p class="greeting trim mt-2 mb-3 lg:mt-1 lg:mb-4 text-center">Hi👋 I'm Akitoshi Saeki.</p>
     <a href="/about/" class="entry btn-secondary">
       <Image
         src={Avatar}
@@ -65,6 +65,10 @@ const [firstPhoto] = await getBackgrounds();
 <style>
   /* 字の上下の空きを除き、見た目の端で余白をそろえる */
   .trim { text-box: trim-both cap alphabetic; }
+  /* One line as wide as the buttons, so the greeting and the menu share both edges. */
+  .menu { container-type: inline-size; }
+  .greeting { font-size: min(7.35cqw, 1.25rem); line-height: 1.4; white-space: nowrap; }
+  @media (min-width: 64rem) { .greeting { font-size: 7.35cqw; } }
   /* 雪のような明るい写真の上でも読めるように */
   .watermark { text-shadow: 0 0 2px rgb(0 0 0 / .5), 0 0 12px rgb(0 0 0 / .45); }
   /* 小さい字は、影を字のすぐ外に濃く付ける */
