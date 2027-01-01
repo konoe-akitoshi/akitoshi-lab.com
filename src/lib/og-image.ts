@@ -6,9 +6,8 @@ import { loadDefaultJapaneseParser } from 'budoux';
 import satori, { type Font } from 'satori';
 import sharp from 'sharp';
 import { categories } from '../data/blog';
+import { GOLDEN, MARGIN, OG_SIZE, PAGE } from './og-layout';
 import { templateOf, type Post } from './posts';
-
-export const OG_SIZE = { width: 1200, height: 630 };
 
 const PADDING = 72;
 const TITLE_WIDTH = OG_SIZE.width - PADDING * 2;
@@ -32,12 +31,9 @@ const color = { page: '#ffffff', title: '#111827' };
  * - なければ、横長の紙をいっぱいに使わず、真ん中の正方形（PAGE）に収める。題名の帯を上の端に置き、
  *   すぐ下にタグを詰めて積み、カテゴリを左下の隅に置く。文章は、正方形の余白の内側を黄金比で分ける
  *   縦の線と下の横の線から始める。サイト名は正方形に入れず、紙全体の右下の隅に小さく灰色で置く
- * どちらも紙の端から MARGIN だけ離す。X は画像の角を丸く切るので、端に付けない
+ * どちらも紙の端から MARGIN だけ離す。X は画像の角を丸く切るので、端に付けない。
+ * 組み方を変えたら、scripts/og-guides.ts で補助線を引いて見る
  */
-const MARGIN = 58;
-const GOLDEN = 0.618;
-/** 写真がないときに中身を収める、正方形の余白の内側 */
-const PAGE = { size: OG_SIZE.height - MARGIN * 2, left: (OG_SIZE.width - OG_SIZE.height) / 2 + MARGIN };
 /** 写真があるときのサイト名の札。height は倒したあとの幅になる */
 const TAG = { size: 20, height: 44 };
 /** 題名は省略しない。maxLines は、写真を隠しすぎず、文章にも重ならない行数 */
