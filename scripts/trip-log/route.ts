@@ -3,6 +3,7 @@
 // via（通った所。最初が出発地、最後が到着地）を順に通る道を、OpenStreetMap から選ぶ。
 // 飛行機は、その日のその便の航跡を使い、なければ最近の便の航跡を借りる（flight.ts。航跡を引ける地図のときだけ）。
 // 船は、定期航路をスマホの記録に合わせてずらす（ferry.ts）。なければ、飛行機は最短の道で、船は via を直線で結ぶ。
+import type { Basis } from './basis';
 import { followFerry } from './ferry';
 import { PREMISES, type Atlas, type Way } from './atlas';
 import { Grid, type Point } from './grid';
@@ -176,6 +177,8 @@ export interface Drawn {
   borrowed?: { flight: string; date: string };
   /** 元にしたものの説明 */
   how: string;
+  /** これより確かとはみなさない。その日の航跡でなければ guess、元にするものがなければ unknown */
+  most: Basis;
 }
 
 /** 航跡がないときの、空港から空港までの線。両端のまわりだけ、滑走路に合わせて曲げる */
@@ -192,28 +195,28 @@ async function direct(from: Position, to: Position, atlas: Atlas): Promise<Posit
   return fromRunwayToRunway(from, fixes, to, atlas.runways);
 }
 
-async function choose({ mode, via, start, end, flight, track = [] }: Move, atlas: Atlas): Promise<Pick<Drawn, 'how' | 'flight' | 'borrowed'> & { route?: Position[] }> {
+async function choose({ mode, via, start, end, flight, track = [] }: Move, atlas: Atlas): Promise<Pick<Drawn, 'how' | 'most' | 'flight' | 'borrowed'> & { route?: Position[] }> {
   const ends: [Position, Position] = [via[0]!, via.at(-1)!];
   if (mode === 'plane') {
-    if (!atlas.flights) return { route: await direct(...ends, atlas), flight, how: '本当の航跡ではない。最短の道で結び、滑走路へは道のりが短い向きでつないだ' };
+    if (!atlas.flights) return { route: await direct(...ends, atlas), flight, most: 'guess', how: '本当の航跡ではない。最短の道で結び、滑走路へは道のりが短い向きでつないだ' };
     const at = { from: ends[0], to: ends[1], start, end };
     const found = await atlas.flights.find({ ...at, flight });
     const name = found?.flight ?? flight;
     const others = found?.others.length ? `。次に近い便: ${found.others.slice(0, 3).join('、')}` : '';
-    if (found?.path) return { route: found.path, flight: name, how: `${name} のその日の航跡（${Math.round(found.coverage * 100)}%）${others}` };
+    if (found?.path) return { route: found.path, flight: name, most: 'record', how: `${name} のその日の航跡（${Math.round(found.coverage * 100)}%）${others}` };
     const lack = found ? `${name} の記録が途切れているので（${Math.round(found.coverage * 100)}%）` : `${name ?? '合う便'}の記録がないので`;
     const usual = await atlas.flights.usual(at);
-    if (!usual) return { route: await direct(...ends, atlas), flight: name, how: `${lack}、最短の道で結び、滑走路へは道のりが短い向きでつないだ。同じ区間の最近の便も見つからない${others}` };
+    if (!usual) return { route: await direct(...ends, atlas), flight: name, most: 'guess', how: `${lack}、最短の道で結び、滑走路へは道のりが短い向きでつないだ。同じ区間の最近の便も見つからない${others}` };
     const borrowed = { flight: usual.flight, date: usual.date };
-    return { route: usual.path, flight: name, borrowed, how: `${lack}、最近の ${usual.compared}便から選んだ ${usual.date} の ${usual.flight} の航跡${others}` };
+    return { route: usual.path, flight: name, borrowed, most: 'guess', how: `${lack}、最近の ${usual.compared}便から選んだ ${usual.date} の ${usual.flight} の航跡${others}` };
   }
   if (mode === 'ship') {
     const scheduled = findRoute(await atlas.ways(mode, ends), mode, ends);
-    if (!scheduled) return { route: via, how: '定期航路がないので、via を直線で結んだ' };
+    if (!scheduled) return { route: via, most: 'unknown', how: '定期航路がないので、via を直線で結んだ' };
     const { route, used } = await followFerry(scheduled, track, start, end, atlas);
-    return { route, how: `定期航路（スマホの記録 ${track.length}点のうち ${used}点に合わせた）` };
+    return { route, most: 'guess', how: `定期航路（スマホの記録 ${track.length}点のうち ${used}点に合わせた）` };
   }
-  return { route: findRoute(await atlas.ways(mode, via), mode, via), how: '' };
+  return { route: findRoute(await atlas.ways(mode, via), mode, via), most: 'record', how: '' };
 }
 
 /** 1区間の線を引く。道がつながらなければ undefined */

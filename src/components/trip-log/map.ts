@@ -1,6 +1,6 @@
 // 補正を試すページの地図。記録のままの線が、実際に通った道へ動く
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { Mode, Position } from '../../../scripts/trip-log';
+import type { Basis, Mode, Part, Position } from '../../../scripts/trip-log';
 import { maplibregl, paletteOf, styleOf } from '../blog/timeline/live/paper';
 import { modes } from '../blog/timeline/modes';
 import type { Day } from './worker';
@@ -10,10 +10,12 @@ export interface Line {
   /** 記録のまま。補正で足された区間にはない */
   raw?: Position[];
   /** 補正した線。まだの区間にはない */
-  fixed?: Position[];
+  fixed?: Part[];
   from?: string;
   to?: string;
 }
+
+const joined = (parts: Part[]) => parts.flatMap(({ path }, i) => (i ? path.slice(1) : path));
 
 /** 線を動かすときの点の数と、かける時間（ms） */
 const POINTS = 160;
@@ -74,15 +76,17 @@ export function openMap(container: HTMLElement, onPick: (date: string) => void) 
 
   const source = (id: string) => map.getSource<maplibregl.GeoJSONSource>(id);
   const ready = new Promise<void>((done) => map.once('style.load', () => {
-    for (const id of ['days', 'before', 'now', 'places']) map.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['days', 'now', 'places']) map.addSource(id, { type: 'geojson', data: empty });
     const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
     map.addLayer({ id: 'days', type: 'line', source: 'days', layout, paint: { 'line-color': ink, 'line-opacity': ['case', ['get', 'air'], 0.25, 0.6], 'line-width': ['case', ['get', 'air'], 1, 1.75] } });
     // 細い線でも押せるように、見えない太い線で受ける
     map.addLayer({ id: 'days-hit', type: 'line', source: 'days', paint: { 'line-opacity': 0, 'line-width': 16 } });
-    map.addLayer({ id: 'before', type: 'line', source: 'before', layout, paint: { 'line-color': ink, 'line-opacity': 0.45, 'line-width': 1.25, 'line-dasharray': [2, 2.5] } });
-    map.addLayer({ id: 'halo', type: 'line', source: 'now', filter: ['!', ['get', 'air']], layout, paint: { 'line-color': paper.land, 'line-width': 8 } });
-    map.addLayer({ id: 'air', type: 'line', source: 'now', filter: ['get', 'air'], layout, paint: { 'line-color': ['get', 'color'], 'line-width': 2.75, 'line-dasharray': [1, 1.8] } });
-    map.addLayer({ id: 'now', type: 'line', source: 'now', filter: ['!', ['get', 'air']], layout, paint: { 'line-color': ['get', 'color'], 'line-width': 4.5 } });
+    // 確かさは、線の切れ方で見せる。見本は TripLog.svelte の .key
+    const sure = (basis: Basis): maplibregl.ExpressionSpecification => ['==', ['get', 'basis'], basis];
+    map.addLayer({ id: 'unknown', type: 'line', source: 'now', filter: sure('unknown'), layout, paint: { 'line-color': ['get', 'color'], 'line-width': 2.5, 'line-dasharray': [0, 3] } });
+    map.addLayer({ id: 'guess', type: 'line', source: 'now', filter: sure('guess'), layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [2.5, 1.5] } });
+    map.addLayer({ id: 'halo', type: 'line', source: 'now', filter: sure('record'), layout, paint: { 'line-color': paper.land, 'line-width': 8 } });
+    map.addLayer({ id: 'now', type: 'line', source: 'now', filter: sure('record'), layout, paint: { 'line-color': ['get', 'color'], 'line-width': 4.5 } });
     map.addLayer({ id: 'dots', type: 'circle', source: 'places', paint: { 'circle-radius': 4.5, 'circle-color': '#fff', 'circle-stroke-color': ink, 'circle-stroke-width': 2.5 } });
     map.addLayer({ id: 'names', type: 'symbol', source: 'places', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-variable-anchor': ['bottom', 'top', 'left', 'right'], 'text-radial-offset': 0.7 }, paint: { 'text-color': ink, 'text-halo-color': paper.land, 'text-halo-width': 2 } });
     map.on('click', 'days-hit', ({ features }) => onPick(features![0]!.properties.date));
@@ -95,8 +99,10 @@ export function openMap(container: HTMLElement, onPick: (date: string) => void) 
     source('now')?.setData({
       type: 'FeatureCollection',
       features: lines.flatMap(({ mode, raw, fixed, shift, t }) => {
-        const path = t === 0 ? raw : t === 1 ? fixed : shift?.[0].map((a, i): Position => { const b = shift[1][i]!; const k = ease(t); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; });
-        return path ? [line(path, { color: modes[mode].color, air: mode === 'plane' })] : [];
+        const color = modes[mode].color;
+        if (t === 1 && fixed) return fixed.map(({ basis, path }) => line(path, { color, basis }));
+        const path = t === 0 ? raw : shift?.[0].map((a, i): Position => { const b = shift[1][i]!; const k = ease(t); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; });
+        return path ? [line(path, { color, basis: 'record' })] : [];
       }),
     });
   };
@@ -121,7 +127,7 @@ export function openMap(container: HTMLElement, onPick: (date: string) => void) 
   };
   const showPlaces = () => {
     const places = new Map<string, Position>();
-    if (corrected) for (const { from, to, fixed } of lines) if (fixed) for (const [name, at] of [[from, fixed[0]!], [to, fixed.at(-1)!]] as const) if (name && name !== '？' && !places.has(name)) places.set(name, at);
+    if (corrected) for (const { from, to, fixed } of lines) if (fixed) for (const [name, at] of [[from, fixed[0]!.path[0]!], [to, fixed.at(-1)!.path.at(-1)!]] as const) if (name && name !== '？' && !places.has(name)) places.set(name, at);
     source('places')?.setData({ type: 'FeatureCollection', features: [...places].map(([name, coordinates]) => ({ type: 'Feature', properties: { name }, geometry: { type: 'Point', coordinates } })) });
   };
   const fit = (paths: Position[][], maxZoom = 15) => {
@@ -136,7 +142,6 @@ export function openMap(container: HTMLElement, onPick: (date: string) => void) 
       lines = [];
       draw();
       showPlaces();
-      source('before')?.setData(empty);
       source('days')!.setData({ type: 'FeatureCollection', features: days.flatMap(({ date, legs }) => legs.map(({ path, mode }) => line(path, { date, air: mode === 'plane' }))) });
       // 何年分もあると、重なって塗りつぶれる
       map.setPaintProperty('days', 'line-opacity', ['case', ['get', 'air'], 0.25, days.length > 100 ? 0.3 : 0.6]);
@@ -147,7 +152,6 @@ export function openMap(container: HTMLElement, onPick: (date: string) => void) 
       await ready;
       source('days')!.setData(empty);
       lines = raw.map((item) => ({ ...item, t: 0 }));
-      source('before')!.setData({ type: 'FeatureCollection', features: raw.flatMap(({ raw }) => (raw ? [line(raw)] : [])) });
       corrected = true;
       draw();
       showPlaces();
@@ -157,7 +161,7 @@ export function openMap(container: HTMLElement, onPick: (date: string) => void) 
     async place(index: number | undefined, item: Line) {
       await ready;
       const old = index === undefined ? undefined : lines[index];
-      const next = { ...old, ...item, t: old?.t ?? 0, shift: old?.raw && item.fixed && ([even(old.raw), even(item.fixed)] as [Position[], Position[]]) };
+      const next = { ...old, ...item, t: old?.t ?? 0, shift: old?.raw && item.fixed && ([even(old.raw), even(joined(item.fixed))] as [Position[], Position[]]) };
       if (index === undefined) lines.push(next);
       else lines[index] = next;
       run();

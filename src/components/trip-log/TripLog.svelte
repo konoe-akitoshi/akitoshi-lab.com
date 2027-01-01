@@ -1,7 +1,8 @@
 <script lang="ts">
   import '../blog/timeline/paper.css';
   import { onMount } from 'svelte';
-  import type { Leg } from '../../../scripts/trip-log';
+  import type { Basis, Leg } from '../../../scripts/trip-log';
+  import { distance } from '../../../scripts/trip-log/geo';
   import { focusOf } from '../blog/timeline/focus';
   import { modes, type Mode } from '../blog/timeline/modes';
   import type { openMap } from './map';
@@ -63,6 +64,15 @@
     }
     return Object.entries(Object.groupBy(found.reverse(), ({ start }) => start.slice(0, 4))).sort(([a], [b]) => Number(b) - Number(a));
   });
+  const kinds: [Basis, string][] = [['record', '確か'], ['guess', '推測'], ['unknown', '不明']];
+  /** 道筋の言い切れない所が、どれだけあるか。unknown は直線の長さ */
+  const vague = ({ parts }: Leg) => {
+    const lengths = { record: 0, guess: 0, unknown: 0 };
+    for (const { basis, path } of parts) for (let i = 1; i < path.length; i++) lengths[basis] += distance(path[i - 1]!, path[i]!);
+    const all = lengths.record + lengths.guess + lengths.unknown || 1;
+    const found = kinds.slice(1).filter(([basis]) => lengths[basis] / all > 0.1).map(([basis, name]) => `${lengths[basis] / all > 0.9 ? '' : '一部'}${name}`);
+    return found.length ? `道筋は${found.join('、')}` : '';
+  };
   const span = (start: string, end: string) => (Date.parse(end) - Date.parse(start)) / DAY + 1;
 
   const ask = (message: Ask) => worker.postMessage(message);
@@ -132,7 +142,7 @@
       const found = rows.findIndex(({ raw }) => raw?.start === leg.start);
       const index = found < 0 ? undefined : found;
       rows = index === undefined ? [...rows, { leg }] : rows.with(index, { ...rows[index]!, leg });
-      map.place(index, { mode: leg.mode, fixed: leg.path, from: leg.from, to: leg.to });
+      map.place(index, { mode: leg.mode, fixed: leg.parts, from: leg.from, to: leg.to });
       return;
     }
     // 1本につないだ列車の続きは、並びから外す
@@ -265,6 +275,11 @@
           <button aria-pressed={!after} onclick={() => turn(false)}>記録のまま</button>
           <button aria-pressed={after} onclick={() => turn(true)}>補正した後</button>
         </div>
+        {#if after}
+          <ul class="key small">
+            {#each kinds as [basis, name]}<li><svg class={basis} width="32" height="8" aria-hidden="true"><path d="M3 4h26" /></svg>{name}</li>{/each}
+          </ul>
+        {/if}
       {:else if rows.length && !geojson}
         <button class="btn-primary justify-center w-full" onclick={correct}>{problem ? 'もう一度補正する' : `この${count > 1 ? `${count}日間` : '日'}を補正する`}</button>
       {/if}
@@ -281,6 +296,7 @@
               <span class="icon {icons[mode]}" style:color={modes[mode].color} role="img" aria-label={modes[mode].label}></span>
               <span class="what">
                 {#if row.leg}<b>{row.leg.from}</b><b>{row.leg.to}</b>{:else}<span>{modes[mode].label}</span>{/if}
+                {#if row.leg && vague(row.leg)}<span class="small">{vague(row.leg)}</span>{/if}
                 {#if changed}<span class="changed"><s>{modes[row.raw!.mode].label}</s> → {modes[mode].label}</span>{/if}
               </span>
               <span class="km">{round(km)}</span>
@@ -608,6 +624,38 @@
   .turn button[aria-pressed='true'] {
     background: var(--ink);
     color: #fff;
+  }
+
+  /* 地図の線（map.ts）と同じ切れ方にする */
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 0.625rem;
+  }
+
+  .key li {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .key path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 4.5;
+    stroke-linecap: round;
+  }
+
+  .key .guess path {
+    stroke-width: 3;
+    stroke-linecap: butt;
+    stroke-dasharray: 7.5 4.5;
+  }
+
+  .key .unknown path {
+    stroke-width: 2.5;
+    stroke-dasharray: 0 7.5;
   }
 
   .panel :is(button, input, select, summary):focus-visible {

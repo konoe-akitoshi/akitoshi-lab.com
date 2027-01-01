@@ -1,6 +1,7 @@
 // タイムラインの記録から、旅のログの移動を作る。人もAIも挟まず、同じ記録からはいつも同じ形になる。
 // 記録だけでは決まらないこと（バスか車か、店の名前の決め手など）は、決めた値と一緒に「確かめること」として返す
 import type { Atlas } from './atlas';
+import { partsOf, type Part } from './basis';
 import { namePlaces, type Place, type Stop } from './places';
 import { draw, type Drawn } from './route';
 import { decideModes } from './modes';
@@ -50,6 +51,8 @@ export interface Leg {
   via: Position[];
   track?: Fix[];
   path: Position[];
+  /** path を、記録の裏付けで分けたもの。人が確かめていない線は、こちらで見せる */
+  parts: Part[];
 }
 export interface Log {
   legs: Leg[];
@@ -145,6 +148,8 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
       from: from.name ?? UNKNOWN, to: to.name ?? UNKNOWN, ...(to.others.length && { candidates: to.others }), start, end, mode, km: round(km),
       ...(drawn?.flight && { flight: drawn.flight }), ...(drawn?.borrowed && { borrowed: drawn.borrowed }),
       ...(notes.length && { note: notes.join('。') }), via, ...(track && { track }), path: drawn?.path ?? via,
+      // 補った移動は、手段も見当なので、確かとはみなさない
+      parts: partsOf(mode, drawn?.path ?? via, via, !drawn ? 'unknown' : move.unsure === 'guessed' && drawn.most === 'record' ? 'guess' : drawn.most),
     });
     await onLeg?.(legs.at(-1)!, i + 1, moves.length);
   }

@@ -1,5 +1,6 @@
 // 公開する前に、自宅を隠す。補正の結果だけを受け取り、自宅のまわりを最寄りの駅に置き換えて、線を引き直す
 import type { Atlas } from './atlas';
+import { partsOf } from './basis';
 import { distance, round, type Position } from './geo';
 import { nearestStation, type Place } from './places';
 import { draw } from './route';
@@ -40,6 +41,7 @@ export async function hideHomes({ legs, checks }: Log, homes: Position[], atlas:
     return {
       ...rest, from: from?.name ?? leg.from, to: to?.name ?? leg.to, ...(candidates && !to && { candidates }), km: round(km),
       ...(notes.length && { note: notes.join('。') }), via, ...(shown && { track: shown }), path: drawn?.path ?? via,
+      parts: partsOf(leg.mode, drawn?.path ?? via, via, !drawn ? 'unknown' : leg.parts.some(({ basis }) => basis === 'record') ? drawn.most : 'guess'),
     };
   };
 

@@ -17,6 +17,7 @@ const open = toGeoJSON((await hideHomes(log, records.homes, atlas)).legs); // �
 
 - `legs`: 移動。地名、時刻、手段、距離、線（`path`）を持つ
 - `legs` の時刻は、時差の付いた現地の時刻。出発と到着で時差が違ってもよい。着いた場所の名前に決め手がなければ、ほかの候補を `candidates` に入れる
+- `legs` の `path` は、分からない所も道をたどった1本の線。`parts` は、それを `basis`（`record`: 記録に沿う、`guess`: 推測、`unknown`: 分からないので直線）で分けたもの。人が確かめずに見せるときは、`parts` を使い、見た目で区別する（保存は `partsToGeoJSON`）
 - `checks`: 記録だけでは決めきれなかったこと。人かAIが、あとで確かめる
 
 1区間の線だけが要るときは `draw`、地名だけが要るときは `namePlaces` を使う。Google 以外の記録は、`google.ts` と同じように `Records` の形で返すものを足せば、あとは同じに動く。`cars` には、旅の前後も含めた車の移動を入れる。バイクのように、バスと間違えないものは入れない（車を元の所へ戻したかで、運転かどうかを見分ける）。
@@ -25,6 +26,7 @@ const open = toGeoJSON((await hideHomes(log, records.homes, atlas)).legs); // �
 |---|---|
 | `google.ts` | タイムラインの書き出し（Android と iPhone）を読む |
 | `trip.ts` | 全体の流れ。名前と線を付けて1つのログにする。自宅も記録のまま入る |
+| `basis.ts` | 線のうち、記録に裏付けのある所、推測、分からない所を分ける |
 | `homes.ts` | 公開する前に、できたログの自宅を最寄りの駅に置き換える |
 | `moves.ts` | 記録の滞在と移動を、つじつまの合う並びに直す。抜けを補う、混ざった移動を分ける、列車をつなぐ。地図は使わない |
 | `modes.ts` | 手段を決める。バスか車か、抜けた所は何で動いたか |

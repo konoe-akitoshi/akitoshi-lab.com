@@ -13,11 +13,14 @@ export const format = (features: any[]) => {
   return `{"type":"FeatureCollection","features":[\n${lines.join(',\n')}\n]}\n`;
 };
 
-/** 移動を GeoJSON の文字列にする。線は geometry に、ほかの項目は properties に入る。時刻は現地の時刻と時差に分ける */
+/** 移動を GeoJSON の文字列にする。このあと人が確かめて直すためのもので、推測の線も区別しない。線は geometry に、ほかの項目は properties に入る。時刻は現地の時刻と時差に分ける */
 export const toGeoJSON = (legs: Leg[]) =>
-  format(legs.map(({ path, via, track, start, end, from, to, ...properties }) => ({
+  format(legs.map(({ path, parts: _, via, track, start, end, from, to, ...properties }) => ({
     type: 'Feature',
     properties: { from, to, start: start.slice(0, 16), end: end.slice(0, 16), zones: [zone(start), zone(end)], ...properties, via, ...(track && { track: track.map(({ time, at }) => [time.slice(0, 16), ...at]) }) },
     geometry: { type: 'LineString', coordinates: path },
   })));
+/** 人が確かめないまま渡すもの。線を裏付けで分け、basis（record、guess、unknown）を付ける */
+export const partsToGeoJSON = (legs: Leg[]) =>
+  format(legs.flatMap(({ parts, path: _, via: __, track: ___, ...properties }) => parts.map(({ basis, path }) => ({ type: 'Feature', properties: { ...properties, basis }, geometry: { type: 'LineString', coordinates: path } }))));
 const zone = (time: string) => time.match(/(Z|[+-]\d{2}:\d{2})$/)?.[0] ?? 'Z';
