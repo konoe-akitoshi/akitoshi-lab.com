@@ -27,12 +27,13 @@ const [firstPhoto] = await getBackgrounds();
     </a>
   </header>
 
-  <footer class="watermark fixed bottom-4 left-4 lg:bottom-8 lg:left-8 z-1000 text-white/80">
+  <footer class="watermark fixed bottom-4 left-4 lg:bottom-8 lg:left-8 z-1000 text-white">
     <p class="trim text-xs lg:text-base">&copy; 2024 Akitoshi Saeki</p>
   </footer>
 
-  {/* HPの層。挨拶と、各ページへの入口 */}
-  <div class="fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:gap-4 lg:p-5 z-1001">
+  {/* HPの層。挨拶と、各ページへの入口。隅に寄せて、写真の空きを1か所にまとめる。
+      広い画面では下端を©にそろえ、狭い画面では©のすぐ上に置く */}
+  <div class="fixed bottom-10 left-4 right-4 ml-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:bottom-8 lg:w-1/4 lg:gap-4 lg:p-5 z-1001">
     <p class="trim mb-1 text-center text-balance text-lg lg:text-2xl">Hi👋 I'm Akitoshi Saeki.</p>
     <a href="/about/" class="entry btn-secondary">
       <Image
@@ -66,6 +67,8 @@ const [firstPhoto] = await getBackgrounds();
   .trim { text-box: trim-both cap alphabetic; }
   /* 雪のような明るい写真の上でも読めるように */
   .watermark { text-shadow: 0 0 2px rgb(0 0 0 / .5), 0 0 12px rgb(0 0 0 / .45); }
+  /* 小さい字は、影を字のすぐ外に濃く付ける */
+  footer.watermark { text-shadow: 0 0 1px rgb(0 0 0 / .9), 0 0 3px rgb(0 0 0 / .8), 0 0 8px rgb(0 0 0 / .6); }
   .entry { text-decoration: none; }
   .entry:focus-visible, .watermark a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   @media (min-width: 64rem) {
