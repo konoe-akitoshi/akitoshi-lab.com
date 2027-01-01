@@ -1,8 +1,9 @@
 // タイムラインの記録から、旅のログの移動を作る。人もAIも挟まず、同じ記録からはいつも同じ形になる。
 // 記録だけでは決まらないこと（バスか車か、店の名前の決め手など）は、決めた値と一緒に「確かめること」として返す
 import type { Atlas } from './atlas';
+import { drawParts, unknownOf, type Part } from './basis';
 import { namePlaces, type Place, type Stop } from './places';
-import { draw, type Drawn } from './route';
+import type { Drawn } from './route';
 import { decideModes } from './modes';
 import { CYCLING, MAX_SPEED, movesOf, passed, speedOf, type End, type Move } from './moves';
 import { distance, minutes, round, type Fix, type Mode, type Position } from './geo';
@@ -50,6 +51,8 @@ export interface Leg {
   via: Position[];
   track?: Fix[];
   path: Position[];
+  /** path を、記録の裏付けで分けたもの。人が確かめていない線は、こちらで見せる */
+  parts: Part[];
 }
 export interface Log {
   legs: Leg[];
@@ -59,6 +62,8 @@ export interface Log {
 
 /** 自宅からこの距離（km）までを、自宅とみなす */
 const AT_HOME = 0.15;
+/** 滞在の場所が、いた所からこれより離れていれば、別の場所とみなす（km） */
+const SAME_VENUE = 1;
 /** 自宅の名前 */
 const HOME = '自宅';
 /** 線の長さと記録の距離がこの割合より違えば、どちらかが間違っている */
@@ -74,20 +79,26 @@ const GAP = 10;
 
 const clock = (time: string) => time.slice(11, 16);
 
-/** 移動の境目 */
+/** 移動の境目。at は名前を探す所で、seen は実際にいた所 */
 interface Edge extends Stop {
+  seen: Position;
   home: boolean;
 }
 
 /** 移動の両端に、名前を付けるのに要ることを添える */
 function edgesOf(moves: Move[], homes: Position[]): [Edge, Edge][] {
-  const edge = ({ at, stay }: End, modes: (Mode | undefined)[]): Edge => ({
-    at,
-    modes: modes.filter((mode) => mode !== undefined),
-    hours: stay ? minutes(stay.start, stay.end) / 60 : 0,
-    night: !!stay && stay.start.slice(0, 10) < stay.end.slice(0, 10) && minutes(stay.start, stay.end) > 180,
-    home: homes.some((home) => distance(home, at) < AT_HOME),
-  });
+  const edge = ({ at: seen, stay }: End, modes: (Mode | undefined)[]): Edge => {
+    // 滞在の場所は、施設を見分けるには正しいが、遠すぎれば違う施設
+    const at = stay && distance(stay.at, seen) < SAME_VENUE ? stay.at : seen;
+    return {
+      at,
+      seen,
+      modes: modes.filter((mode) => mode !== undefined),
+      hours: stay ? minutes(stay.start, stay.end) / 60 : 0,
+      night: !!stay && stay.start.slice(0, 10) < stay.end.slice(0, 10) && minutes(stay.start, stay.end) > 180,
+      home: homes.some((home) => distance(home, at) < AT_HOME),
+    };
+  };
   return moves.map((move, i) => [edge(move.from, [moves[i - 1]?.recorded, move.recorded]), edge(move.to, [move.recorded, moves[i + 1]?.recorded])]);
 }
 
@@ -108,7 +119,12 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
   const edges = edgesOf(moves, homes);
   const outside = edges.flat().filter((edge) => !edge.home);
   const places = await namePlaces(outside, atlas);
-  const placeOf = (edge: Edge): Place => (edge.home ? { name: HOME, at: edge.at, others: [] } : places[outside.indexOf(edge)]!);
+  const placeOf = (edge: Edge): Place => {
+    // 自宅は、あとで隠せるよう、自宅の位置のままにする
+    if (edge.home) return { name: HOME, at: edge.at, others: [] };
+    const place = places[outside.indexOf(edge)]!;
+    return place.at === edge.at ? { ...place, at: edge.seen } : place;
+  };
 
   // どこを通るかを先に全部決め、残りの地図もまとめて頼む
   const plans = moves.map((move, i) => {
@@ -122,7 +138,9 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
   for (const { i, move, from, to, via } of plans) {
     const { mode, start, end, notes } = move;
     const track = mode === 'ship' ? move.points : undefined;
-    const drawn = await draw({ mode, via, start, end, track }, atlas);
+    // 補った移動は、手段も見当なので、確かとはみなさない
+    const { drawn, path, parts } = await drawParts({ mode, via, start, end, track }, atlas, move.unsure === 'guessed');
+    const unclear = mode === 'plane' || mode === 'ship' ? 0 : unknownOf(parts);
     const { km, note, check } = measure(move.km, drawn, distance(from.at, to.at));
     if (note) notes.push(note);
 
@@ -131,6 +149,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
       !drawn && '道がつながらないので、記録の点を直線で結んだ',
       drawn?.how,
       check,
+      drawn && unclear > BEYOND && `記録がなく、どこを通ったか決まらない所が、直線で約${round(unclear)}km ある`,
       drawn && drawn.added > BEYOND && `道や線路が端まで届かず、${drawn.added.toFixed(1)}km を直線でつないだ`,
       ...move.doubts,
       speedOf({ km, start, end }) > (mode === 'bike' ? CYCLING : MAX_SPEED[mode]) && `${round(km)}km を${Math.round(minutes(start, end))}分で動いたことになる。時刻か手段が違う`,
@@ -144,7 +163,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
     legs.push({
       from: from.name ?? UNKNOWN, to: to.name ?? UNKNOWN, ...(to.others.length && { candidates: to.others }), start, end, mode, km: round(km),
       ...(drawn?.flight && { flight: drawn.flight }), ...(drawn?.borrowed && { borrowed: drawn.borrowed }),
-      ...(notes.length && { note: notes.join('。') }), via, ...(track && { track }), path: drawn?.path ?? via,
+      ...(notes.length && { note: notes.join('。') }), via, ...(track && { track }), path, parts,
     });
     await onLeg?.(legs.at(-1)!, i + 1, moves.length);
   }

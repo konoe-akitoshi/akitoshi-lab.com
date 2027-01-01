@@ -91,7 +91,7 @@ function coverOf(mode: Mode, via: Position[], subway = false) {
   const boxes = along(via, mode, subway);
   for (let z = FINEST; ; z--) {
     const tiles = unique(boxes.flatMap((box) => [...tilesIn(box, z)]));
-    if (tiles.length <= ENOUGH || z === COARSEST) return { z, tiles, boxes };
+    if (tiles.length <= (subway ? ENOUGH * 2 : ENOUGH) || z === COARSEST) return { z, tiles, boxes };
   }
 }
 
@@ -205,6 +205,7 @@ function connect(lines: { points: Point[]; tags: Record<string, string>; level: 
   })];
 }
 
+const isRail = ({ class: kind }: Feature['tags']) => kind === 'rail' || kind === 'transit';
 /** 地図の絵の道の種類を、OpenStreetMap の highway の値に直す */
 function highwayOf({ class: kind, subclass, ramp }: Feature['tags']): string {
   if (kind === 'minor') return 'residential';
@@ -284,19 +285,19 @@ export function tileAtlas(): Atlas {
     return found.flatMap(({ tags, lines }) => lines.map((points) => ({ nodes: [], tags: { ref: String(tags.ref) }, geometry: points.map((p) => { const [lon, lat] = unproject(p, z); return { lon, lat }; }) })));
   };
 
-  /** 地下鉄は、一番細かいタイルにしか載っていない。地下鉄だけの駅で乗り降りしていれば、範囲を絞って細かいタイルで読む */
+  /** 地下鉄や空港の鉄道は、一番細かいタイルにしか載っていない。粗いタイルでは線路のない所に点があれば、範囲を絞って細かいタイルで読む */
   const coverFor = async (mode: Mode, via: Position[]) => {
     const cover = coverOf(mode, via);
     if (mode !== 'train' || cover.z === FINEST) return cover;
-    const underground = await Promise.all([via[0]!, via.at(-1)!].map(async (end) => {
-      const lines = await read(unique(tilesIn(around(end, AT_PLATFORM), FINEST)), 'transportation', ({ class: kind }) => kind === 'rail' || kind === 'transit');
-      const near = beside([end], AT_PLATFORM, FINEST);
-      const kinds = lines.filter(({ lines }) => lines.some(near)).map(({ tags }) => tags.subclass);
-      return kinds.length > 0 && kinds.every((kind) => kind === 'subway');
-    }));
-    if (!underground.includes(true)) return cover;
     const fine = coverOf(mode, via, true);
-    return fine.z === FINEST ? fine : cover;
+    if (fine.z !== FINEST) return cover;
+    /** そばに線路のある点の数 */
+    const served = async (tiles: Tile[], z: number) => {
+      const lines = (await read(tiles, 'transportation', isRail)).flatMap(({ lines }) => lines);
+      return via.filter((p) => lines.some(beside([p], AT_PLATFORM, z))).length;
+    };
+    const rough = await served(cover.tiles, cover.z);
+    return rough < via.length && (await served(unique(via.flatMap((p) => [...tilesIn(around(p, AT_PLATFORM), FINEST)])), FINEST)) > rough ? fine : cover;
   };
 
   return {
@@ -317,7 +318,7 @@ export function tileAtlas(): Atlas {
         return band.touches([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]);
       };
       const lineOf = (tags: Record<string, string>) => ({ lines, tags: feature }: Feature) => lines.map((points) => ({ points, tags: { ...tags, ...(mode === 'train' ? {} : { highway: highwayOf(feature), oneway: feature.oneway ? 'yes' : 'no' }) }, level: `${feature.brunnel ?? ''}${feature.layer ?? ''}`, reversed: feature.oneway === -1 }));
-      if (mode === 'train') return connect((await read(tiles, 'transportation', ({ class: kind }) => kind === 'rail' || kind === 'transit')).flatMap((feature) => lineOf(feature.tags.service ? { service: String(feature.tags.service) } : {})(feature)).filter(inBand), z, false);
+      if (mode === 'train') return connect((await read(tiles, 'transportation', isRail)).flatMap((feature) => lineOf(feature.tags.service ? { service: String(feature.tags.service) } : {})(feature)).filter(inBand), z, false);
       if (mode === 'ship') return connect((await read(tiles, 'transportation', ({ class: kind }) => kind === 'ferry')).flatMap(lineOf({})).filter(inBand), z, false);
       const main = new RegExp(`^(${ROADS[mode]})$`);
       const passing = beside(via, LANES_RADIUS / 1000, z);

@@ -1,8 +1,8 @@
 // 公開する前に、自宅を隠す。補正の結果だけを受け取り、自宅のまわりを最寄りの駅に置き換えて、線を引き直す
 import type { Atlas } from './atlas';
+import { drawParts } from './basis';
 import { distance, round, type Position } from './geo';
 import { nearestStation, type Place } from './places';
-import { draw } from './route';
 import { measure, type Leg, type Log } from './trip';
 
 /** 自宅からこの距離（km）までを隠す */
@@ -34,12 +34,12 @@ export async function hideHomes({ legs, checks }: Log, homes: Position[], atlas:
 
     const { candidates, note, track, ...rest } = leg;
     const shown = track?.filter(({ at }) => open(at));
-    const drawn = await draw({ ...rest, via, track: shown }, atlas);
+    const { drawn, path, parts } = await drawParts({ ...rest, via, track: shown }, atlas, !leg.parts.some(({ basis }) => basis === 'record'));
     const { km } = measure(leg.km, drawn, distance(via[0]!, via.at(-1)!));
     const notes = [note, ends.length && '自宅側は、最寄りの駅から始まる（終わる）形にした'].filter(Boolean);
     return {
       ...rest, from: from?.name ?? leg.from, to: to?.name ?? leg.to, ...(candidates && !to && { candidates }), km: round(km),
-      ...(notes.length && { note: notes.join('。') }), via, ...(shown && { track: shown }), path: drawn?.path ?? via,
+      ...(notes.length && { note: notes.join('。') }), via, ...(shown && { track: shown }), path, parts,
     };
   };
 

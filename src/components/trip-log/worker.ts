@@ -1,5 +1,5 @@
 // 書き出しの読み込みと補正。大きなファイルでも画面が止まらないよう、裏で動かす。ファイルはこのブラウザの外へ出ない
-import { buildLog, distance, openGoogle, toGeoJSON, type Leg, type Mode, type Position, type Records } from '../../../scripts/trip-log';
+import { buildLog, distance, openGoogle, partsToGeoJSON, type Leg, type Mode, type Position, type Records } from '../../../scripts/trip-log';
 import { tileAtlas } from '../../../scripts/trip-log/tiles';
 
 /** 記録のままの移動 */
@@ -65,7 +65,7 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
         await new Promise((next) => setTimeout(next));
         if (turn !== latest) throw new Stopped();
       });
-      post({ type: 'done', id: data.id, checks: legs.map((_, i) => checks.filter(({ leg }) => leg === i).map(({ what }) => what)), geojson: toGeoJSON(legs) });
+      post({ type: 'done', id: data.id, checks: legs.map((_, i) => checks.filter(({ leg }) => leg === i).map(({ what }) => what)), geojson: partsToGeoJSON(legs) });
     }
   } catch (error) {
     if (error instanceof Stopped) return;
