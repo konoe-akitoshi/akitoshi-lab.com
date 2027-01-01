@@ -18,43 +18,57 @@ const [firstPhoto] = await getBackgrounds();
   useMainWrapper={false}
   bodyClass="m-0 p-0 font-mono bg-black overflow-x-hidden overflow-y-auto"
 >
+  {/* 写真の層。写真と、その上のウォーターマーク（サイト名と©） */}
   <BackgroundSlideshow first={firstPhoto} listUrl="/backgrounds.json" />
-  
-  <header class="fixed top-0 w-full text-left bg-transparent p-4 lg:p-8 z-1000 grid place-items-start">
-    <a href="https://akitoshi-lab.com/" class="text-white no-underline text-base lg:text-lg">
-      <h1 class="my-1.5 text-3xl sm:text-4xl font-bold">Akitoshi Lab.</h1>
+
+  <header class="watermark fixed top-4 left-4 lg:top-8 lg:left-8 z-1000">
+    <a href="https://akitoshi-lab.com/" class="text-white no-underline">
+      <h1 class="trim text-3xl sm:text-4xl font-bold">Akitoshi Lab.</h1>
     </a>
   </header>
 
-    <div class="intro-link fixed top-1/2 right-1/2 transform translate-x-1/2 -translate-y-1/2 bg-black/50 p-3 rounded-lg text-center w-11/12 max-w-md mx-auto lg:top-1/2 lg:right-4 lg:left-auto lg:-translate-y-1/2 lg:translate-x-0 lg:w-1/4 lg:p-5 z-1001">
-      <h1 class="text-white text-lg mb-3 break-words lg:text-2xl lg:mb-5">Hi👋 I'm Akitoshi Saeki.</h1>
-      <a href="/about/" class="btn-secondary inline-flex items-center justify-start gap-2 no-underline border-none p-3 rounded-lg cursor-pointer mb-2 w-full box-border transition-colors duration-300 focus:outline-none lg:gap-4 lg:p-5 lg:mb-4">
-        <Image
-          src={Avatar}
-          width={32}
-          height={32}
-          densities={[1, 2]}
-          alt="avatar"
-          class="w-6 h-6 rounded-lg lg:w-8 lg:h-8"
-          priority
-        />
-        About me
-      </a>
-      <a href="/blog/" class="btn-secondary inline-flex items-center justify-start gap-2 no-underline border-none p-3 rounded-lg cursor-pointer mb-2 w-full box-border transition-colors duration-300 focus:outline-none lg:gap-4 lg:p-5 lg:mb-4">
-        <div class="i-carbon:blog w-6 h-6 lg:w-8 lg:h-8" style="color: black;"></div>
-        Blog
-      </a>
-      <a href="/works/" class="btn-secondary inline-flex items-center justify-start gap-2 no-underline border-none p-3 rounded-lg cursor-pointer mb-2 w-full box-border transition-colors duration-300 focus:outline-none lg:gap-4 lg:p-5 lg:mb-4">
-        <div class="i-codicon:tools w-6 h-6 lg:w-8 lg:h-8" style="color: black;"></div>
-        Works
-      </a>
-      <a href="/gallery/" class="btn-secondary inline-flex items-center justify-start gap-2 no-underline border-none p-3 rounded-lg cursor-pointer mb-2 w-full box-border transition-colors duration-300 focus:outline-none lg:gap-4 lg:p-5 lg:mb-4">
-        <div class="i-system-uicons:picture w-6 h-6 lg:w-8 h-8" style="color: black;"></div>
-        Gallery
-      </a>
-    </div>
+  <footer class="watermark fixed bottom-4 left-4 lg:bottom-8 lg:left-8 z-1000 text-white/80">
+    <p class="trim text-xs lg:text-base">&copy; 2024 Akitoshi Saeki</p>
+  </footer>
 
-    <footer class="fixed bottom-0 w-full text-left bg-transparent p-4 lg:p-8 z-1000 text-gray-500 grid place-items-start">
-      <p class="my-0">&copy; 2024 Akitoshi Saeki</p>
-    </footer>
+  {/* HPの層。挨拶と、各ページへの入口 */}
+  <div class="fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:gap-4 lg:p-5 z-1001">
+    <p class="trim mb-1 text-center text-balance text-lg lg:text-2xl">Hi👋 I'm Akitoshi Saeki.</p>
+    <a href="/about/" class="entry btn-secondary">
+      <Image
+        src={Avatar}
+        width={32}
+        height={32}
+        densities={[1, 2]}
+        alt=""
+        class="w-6 h-6 rounded-lg lg:w-8 lg:h-8"
+        priority
+      />
+      About me
+    </a>
+    <a href="/blog/" class="entry btn-secondary">
+      <span class="i-carbon:blog w-6 h-6 lg:w-8 lg:h-8"></span>
+      Blog
+    </a>
+    <a href="/works/" class="entry btn-secondary">
+      <span class="i-codicon:tools w-6 h-6 lg:w-8 lg:h-8"></span>
+      Works
+    </a>
+    <a href="/gallery/" class="entry btn-secondary">
+      <span class="i-system-uicons:picture w-6 h-6 lg:w-8 lg:h-8"></span>
+      Gallery
+    </a>
+  </div>
 </Layout>
+
+<style>
+  /* 字の上下の空きを除き、見た目の端で余白をそろえる */
+  .trim { text-box: trim-both cap alphabetic; }
+  /* 雪のような明るい写真の上でも読めるように */
+  .watermark { text-shadow: 0 0 2px rgb(0 0 0 / .5), 0 0 12px rgb(0 0 0 / .45); }
+  .entry { text-decoration: none; }
+  .entry:focus-visible, .watermark a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  @media (min-width: 64rem) {
+    .entry { gap: 1rem; padding: 1.25rem; }
+  }
+</style>

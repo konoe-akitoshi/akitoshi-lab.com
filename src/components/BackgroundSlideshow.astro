@@ -88,16 +88,21 @@ const SIZES = '(orientation: portrait) 75vh, max(100vw, 150vh)';
   @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
 
   .dots {
-    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-    display: flex; gap: 12px; z-index: 10; pointer-events: none;
+    /* 左下の©と同じ高さに置く。狭い画面では、重ならないよう右下に寄せる */
+    position: fixed; bottom: 19px; right: 16px;
+    display: flex; gap: 6px; z-index: 10; pointer-events: none;
   }
   .dots[hidden] { display: none; }
   .dot {
-    width: 24px; height: 2px; background: rgba(255,255,255,.18);
+    width: 12px; height: 2px; background: rgba(255,255,255,.18);
     border-radius: 1px; overflow: hidden; position: relative;
   }
   .dot.active { background: rgba(255,255,255,.45); }
   .dot span { display: none; height: 100%; background: rgba(255,255,255,.7); }
   .dots:not(.changing) .active span { display: block; animation: progress 10s linear forwards; }
+  @media (min-width: 64rem) {
+    .dots { bottom: 36px; right: auto; left: 50%; transform: translateX(-50%); gap: 12px; }
+    .dot { width: 24px; }
+  }
   @keyframes progress { from { width: 0 } to { width: 100% } }
 </style>
