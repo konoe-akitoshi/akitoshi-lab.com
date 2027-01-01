@@ -16,7 +16,7 @@ import '../../styles/article.css';
 
   const load = () => import('photoswipe');
 
-  // ページを移っても（ClientRouter）その都度動くよう、カスタム要素にする
+  // 置かれた数だけ動くよう、カスタム要素にする
   class ArticleBody extends HTMLElement {
     #photos: HTMLImageElement[] = [];
     #opened?: PhotoSwipe;

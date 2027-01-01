@@ -1,5 +1,4 @@
 ---
-import { ClientRouter } from 'astro:transitions';
 const { title, description, ogImage, canonicalUrl, keyword } = Astro.props;
 ---
 
@@ -36,5 +35,37 @@ const { title, description, ogImage, canonicalUrl, keyword } = Astro.props;
   <meta property="og:image" content={new URL(ogImage, Astro.site).href} />
   <meta name="twitter:site" content="@konoe_akitoshi" />
   <meta name="twitter:card" content="summary_large_image" />
-  <ClientRouter />
+
+  {/* ページの移動はブラウザに任せ、切り替わりだけ短くつなぐ */}
+  <style is:inline>
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition { navigation: auto; }
+      ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.12s; }
+    }
+  </style>
+  <script>
+    // リンクに触れた時点で HTML を取りに行き、押したときにはブラウザのキャッシュから出す。
+    // <link rel="prefetch"> と Astro の prefetch は、Worker を通る経路では Cloudflare が 503 で拒否する
+    const fetched = new Set([location.pathname]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const linkOf = ({ target }: Event) => {
+      const link = target instanceof Element ? target.closest('a') : null;
+      return link?.origin === location.origin && link.pathname.endsWith('/') && !fetched.has(link.pathname) ? link : null;
+    };
+    const load = (link: HTMLAnchorElement | null) => {
+      const { saveData } = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection ?? {};
+      if (!link || saveData) return;
+      fetched.add(link.pathname);
+      fetch(link.pathname + link.search).catch(() => fetched.delete(link.pathname));
+    };
+
+    document.addEventListener('pointerover', (event) => {
+      clearTimeout(timer);
+      const link = event.pointerType === 'mouse' && linkOf(event);
+      // 通り過ぎただけのときは取りに行かない
+      if (link) timer = setTimeout(load, 60, link);
+    });
+    document.addEventListener('pointerdown', (event) => load(linkOf(event)));
+  </script>
 </head>

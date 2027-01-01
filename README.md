@@ -111,6 +111,8 @@ draft: true                    # 任意。本番に出さない
 | 各ページに必要な CSS だけを HTML に埋め込み、共通 CSS は後から読む | `beasties`（`integrations/critical-css.mjs`） |
 | 画面サイズ別の画像をビルド時に生成 | `astro:assets` の `<Image>` / `getImage()` |
 | 写真が届くまでのぼかし画像 | `src/lib/lqip.ts`（作ったものは `node_modules/.astro/lqip/` に残し、写真が変わるまで使い回す） |
+| リンクに触れた時点で、次のページの HTML を取りに行く | `src/components/Head.astro` |
+| 記事の、画面の外の描画を後回しにする | `content-visibility`（`src/styles/article.css`） |
 | HTML は古い版を即座に返しつつ裏で更新 | `sws.toml` ＋ Cloudflare の Cache Rule |
 
 変更するときの注意:
@@ -120,7 +122,8 @@ draft: true                    # 任意。本番に出さない
 - **`<Image>` には `sizes` を付ける。** 実際の表示幅を書かないと、全幅表示とみなされて大きすぎる画像が選ばれる。
 - **`priority` は最初に見える画像1枚だけ。** それ以外は遅延読み込みのままにする。
 - **内容を `opacity: 0` から出す演出や、読み込み完了まで隠す処理を入れない。**
-- **Astro の `prefetch` は無効のままにする。** Cloudflare が Worker を通る経路への先読みを 503 で拒否する（`Cf-Speculation-Refused`）。
+- **Astro の `prefetch` は無効のままにする。** Cloudflare が Worker を通る経路への先読みを 503 で拒否する（`Cf-Speculation-Refused`）。代わりに `Head.astro` の短いスクリプトが、リンクに触れた時点で HTML を普通に取りに行く。
+- **ページの移動に `<ClientRouter />` を使わない。** 切り替わりの動きは CSS の `@view-transition` で付ける。ページごとに読み直されるので、スクリプトは `astro:page-load` を待たずにそのまま書く。
 - **アイコンを足すときは、対応する `@iconify-json/<集合名>` も追加する。** 入っていないとエラーにならず、アイコンだけ消える。
 - **UnoCSS の設定（`uno.config.ts`）は `presetWind4` のキー名で書く。** 古いキー（`fontFamily` など）はエラーにならず無視される。色は `theme(...)` の文字列でなく値を渡す。変換されない指定が CSS に残ると、`integrations/check-css.mjs` がビルドを止める。
 - **UnoCSS の `per-module` モードは使わない。** CSS は減るが、クラスの優先順位が崩れて全ページのレイアウトがずれる。

@@ -1,0 +1,103 @@
+---
+import type { Photo } from '../data/gallery';
+
+interface Props {
+  first: Photo;
+  /** 候補の写真の一覧。最初の1枚が表示されてから読む */
+  listUrl: string;
+}
+const { first, listUrl } = Astro.props;
+
+// 1回の表示で流す枚数。最初の1枚は HTML に入り、残りは開くたびに候補から選ぶ
+const SLIDES = 7;
+// object-fit: cover で画面を埋めるため、画面の高さ側から幅が決まることがある（写真は主に 3:2）。
+// 縦長の画面は画素密度が高く、そのままだとスマホに 4K 用が届くので半分に見積もる
+const SIZES = '(orientation: portrait) 75vh, max(100vw, 150vh)';
+---
+
+<div class="slideshow" data-list={listUrl} style={`background:center/cover url(${first.placeholder})`}>
+  <img class="slide visible" src={first.src} srcset={first.srcset} sizes={SIZES} fetchpriority="high" loading="eager" decoding="async" alt="" />
+  <img class="slide" sizes={SIZES} decoding="async" alt="" />
+  <div class="dots" hidden>
+    {Array.from({ length: SLIDES }, (_, i) => <div class:list={['dot', i === 0 && 'active']}><span /></div>)}
+  </div>
+</div>
+
+<script>
+  import type { Photo } from '../data/gallery';
+
+  const SHOW = 10000;
+  const FADE = 2000;
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const put = (img: HTMLImageElement, photo: Photo) => {
+    img.srcset = photo.srcset;
+    img.src = photo.src;
+  };
+
+  async function play(root: HTMLElement) {
+    let [front, back] = root.querySelectorAll('img') as unknown as [HTMLImageElement, HTMLImageElement];
+    const dots = root.querySelector<HTMLElement>('.dots')!;
+    // 2枚目以降は1枚目が表示されてから読み込む（同時に読むと1枚目の表示が遅れる）
+    await front.decode().catch(() => {});
+
+    // 一覧が読めなければ、最初の1枚を出したままにする
+    const list: Photo[] = await fetch(root.dataset.list!).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    const first = front.getAttribute('src');
+    const photos = list.filter((photo) => photo.src !== first);
+    for (let i = photos.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [photos[i], photos[j]] = [photos[j]!, photos[i]!];
+    }
+    photos.splice(dots.children.length - 1);
+    if (!photos.length) return;
+    photos.unshift({ src: first!, srcset: front.srcset } as Photo);
+    while (dots.children.length > photos.length) dots.lastElementChild!.remove();
+    dots.hidden = false;
+
+    for (let i = 1; ; i = (i + 1) % photos.length) {
+      put(back, photos[i]!);
+      // 読み込めた写真だけに切り替える
+      const [loaded] = await Promise.all([back.decode().then(() => true, () => false), wait(SHOW)]);
+      if (!loaded) continue;
+      back.classList.add('fading');
+      dots.classList.add('changing');
+      await wait(FADE);
+      back.classList.replace('fading', 'visible');
+      front.classList.remove('visible');
+      dots.classList.remove('changing');
+      dots.querySelector('.active')!.classList.remove('active');
+      dots.children[i]!.classList.add('active');
+      [front, back] = [back, front];
+    }
+  }
+
+  document.querySelectorAll<HTMLElement>('.slideshow').forEach(play);
+</script>
+
+<style>
+  .slideshow { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
+  .slide {
+    position: absolute; inset: 0; width: 100vw; height: 100vh;
+    object-fit: cover; opacity: 0; z-index: 1; pointer-events: none;
+  }
+  .slide.visible { opacity: 1; z-index: 2; }
+  .slide.fading {
+    z-index: 3; will-change: opacity;
+    animation: fade 2s ease-out forwards;
+  }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+
+  .dots {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 12px; z-index: 10; pointer-events: none;
+  }
+  .dots[hidden] { display: none; }
+  .dot {
+    width: 24px; height: 2px; background: rgba(255,255,255,.18);
+    border-radius: 1px; overflow: hidden; position: relative;
+  }
+  .dot.active { background: rgba(255,255,255,.45); }
+  .dot span { display: none; height: 100%; background: rgba(255,255,255,.7); }
+  .dots:not(.changing) .active span { display: block; animation: progress 10s linear forwards; }
+  @keyframes progress { from { width: 0 } to { width: 100% } }
+</style>

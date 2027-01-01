@@ -125,18 +125,14 @@ const lldpRows = affiliations.map(
 </style>
 
 <script>
-  document.addEventListener('astro:page-load', () => {
-    const btn = document.getElementById('affil-toggle');
-    const human = document.getElementById('affil-human');
-    const lldp = document.getElementById('affil-lldp');
-    if (!btn || !human || !lldp) return;
-
-    btn.addEventListener('click', () => {
-      const engineerMode = lldp.hidden;
-      human.hidden = engineerMode;
-      lldp.hidden = !engineerMode;
-      btn.textContent = engineerMode ? '$ exit' : '$ show lldp neighbors';
-      btn.setAttribute('aria-pressed', String(engineerMode));
-    });
+  const btn = document.getElementById('affil-toggle');
+  const human = document.getElementById('affil-human');
+  const lldp = document.getElementById('affil-lldp');
+  if (btn && human && lldp) btn.addEventListener('click', () => {
+    const engineerMode = lldp.hidden;
+    human.hidden = engineerMode;
+    lldp.hidden = !engineerMode;
+    btn.textContent = engineerMode ? '$ exit' : '$ show lldp neighbors';
+    btn.setAttribute('aria-pressed', String(engineerMode));
   });
 </script>

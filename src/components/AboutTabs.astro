@@ -212,21 +212,10 @@ const skills = [
       });
     });
 
-    // In-page links to a tab (e.g. "view all" -> #timeline). Astro's ClientRouter
-    // intercepts same-page hash link clicks and updates the URL via
-    // history.pushState, which does not fire a native "hashchange" event, so the
-    // switch is also triggered directly here rather than relying on that event.
-    document.querySelectorAll<HTMLAnchorElement>('.tab-panel a[href^="#"]').forEach((link) => {
-      const tabId = link.getAttribute('href')!.slice(1);
-      if (TAB_IDS.includes(tabId)) {
-        link.addEventListener('click', () => transitionToTab(tabId));
-      }
-    });
-
     currentTab = tabFromHash();
     switchTab(currentTab);
   }
 
   window.addEventListener('hashchange', () => transitionToTab(tabFromHash()));
-  document.addEventListener('astro:page-load', initTabs);
+  initTabs();
 </script>
