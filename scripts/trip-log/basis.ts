@@ -3,7 +3,7 @@ import type { Atlas } from './atlas';
 import { distance, type Position } from './geo';
 import { draw, lengthOf, toLine, type Drawn, type Move } from './route';
 
-/** record: 記録の点に沿っている。guess: 点はないが、ほかに通りそうな道がない。unknown: どこを通ったか分からない */
+/** record: 記録の点に沿っている。guess: 点はないが、ほかに通りそうな道がないか、途切れが短い。unknown: どこを通ったか分からない */
 export type Basis = 'record' | 'guess' | 'unknown';
 export interface Part {
   basis: Basis;
@@ -23,6 +23,8 @@ const STRAIGHT = 1.15;
 const BESIDE = 0.2;
 /** 選んだ道を通りにくくしても、この割合より多くが同じ道なら、ほかに通りそうな道がない */
 const ONLY = 0.8;
+/** ほかの道がありえても、途切れの道のりがこれより短ければ、選んだ道を推測として見せる（km）。外れても近くの道なので、あとから直せるよう doubtful で知らせる */
+const SHORT = 2;
 /** 線どうしがこれより近ければ、同じ道とみなす（km） */
 const SAME_ROAD = 0.05;
 /** 道のりのこの割合より多くが分からなければ、全部を分からないとする。細切れの線は読めない */
@@ -91,19 +93,20 @@ function joined(parts: Part[]): Part[] {
   return all.map(({ basis, path }) => ({ basis, path: path.map((p) => p.map((n) => Number(n.toFixed(5))) as Position).filter((p, i, points) => i === 0 || i === points.length - 1 || String(p) !== String(points[i - 1])) }));
 }
 
-/** 線を引き、どこまで言い切れるかで分ける。supposed は、移動そのものが見当で、確かとはみなせないとき */
-export async function drawParts(move: Move, atlas: Atlas, supposed = false): Promise<{ drawn?: Drawn; path: Position[]; parts: Part[] }> {
+/** 線を引き、どこまで言い切れるかで分ける。supposed は、移動そのものが見当で、確かとはみなせないとき。doubtful は、推測のうち、別の道かもしれない所の道のり（km） */
+export async function drawParts(move: Move, atlas: Atlas, supposed = false): Promise<{ drawn?: Drawn; path: Position[]; parts: Part[]; doubtful: number }> {
   const { mode, via } = move;
   const drawn = await draw(move, atlas);
-  if (!drawn || drawn.most === 'unknown') return { drawn, path: drawn?.path ?? via, parts: [{ basis: 'unknown', path: via }] };
+  if (!drawn || drawn.most === 'unknown') return { drawn, path: drawn?.path ?? via, parts: [{ basis: 'unknown', path: via }], doubtful: 0 };
   const { path } = drawn;
   const sure = supposed ? 'guess' : drawn.most;
-  if (mode === 'plane' || mode === 'ship') return { drawn, path, parts: [{ basis: sure, path }] };
+  if (mode === 'plane' || mode === 'ship') return { drawn, path, parts: [{ basis: sure, path }], doubtful: 0 };
 
   const limit = mode === 'train' ? RAIL : ROAD;
   const spots = spotsOf(path, via.slice(1, -1));
   let other: Position[] | undefined;
   const parts: Part[] = [];
+  let doubtful = 0;
   for (let n = 1; n < spots.length; n++) {
     const [a, b] = [spots[n - 1]!.spot, spots[n]!.spot];
     const length = b.along - a.along;
@@ -112,13 +115,15 @@ export async function drawParts(move: Move, atlas: Atlas, supposed = false): Pro
     if (length > limit[length <= distance(a.at, b.at) * STRAIGHT ? 'straight' : 'any']) {
       // 線路は、両端が決まれば、ほかの道がほとんどない
       if (mode !== 'train') other ??= (await draw({ ...move, avoid: path }, atlas))?.path ?? path;
-      basis = !other || shared(piece, other) > ONLY ? 'guess' : 'unknown';
+      const only = !other || shared(piece, other) > ONLY;
+      basis = only || length < SHORT ? 'guess' : 'unknown';
+      if (!only && basis === 'guess') doubtful += length;
     }
     parts.push({ basis, path: basis === 'unknown' ? [a.at, b.at] : piece });
   }
   const unclear = parts.reduce((sum, part) => sum + (part.basis === 'unknown' ? lengthOf(part.path) : 0), 0);
   const all = parts.reduce((sum, part) => sum + lengthOf(part.path), 0);
-  return { drawn, path, parts: unclear > all * MOSTLY ? [{ basis: 'unknown', path: spots.map(({ spot }) => spot.at) }] : joined(parts) };
+  return { drawn, path, parts: unclear > all * MOSTLY ? [{ basis: 'unknown', path: spots.map(({ spot }) => spot.at) }] : joined(parts), doubtful };
 }
 
 /** 分からない所の長さ（km）。直線で測る */

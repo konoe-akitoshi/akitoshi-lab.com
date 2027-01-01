@@ -139,7 +139,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
     const { mode, start, end, notes } = move;
     const track = mode === 'ship' ? move.points : undefined;
     // 補った移動は、手段も見当なので、確かとはみなさない
-    const { drawn, path, parts } = await drawParts({ mode, via, start, end, track }, atlas, move.unsure === 'guessed');
+    const { drawn, path, parts, doubtful } = await drawParts({ mode, via, start, end, track }, atlas, move.unsure === 'guessed');
     const unclear = mode === 'plane' || mode === 'ship' ? 0 : unknownOf(parts);
     const { km, note, check } = measure(move.km, drawn, distance(from.at, to.at));
     if (note) notes.push(note);
@@ -150,6 +150,7 @@ export async function buildLog({ stays, trips, cars, track, homes }: Records, at
       drawn?.how,
       check,
       drawn && unclear > BEYOND && `記録がなく、どこを通ったか決まらない所が、直線で約${round(unclear)}km ある`,
+      doubtful > 0 && `記録の短い途切れを、通りそうな道でつないだ（約${round(doubtful)}km）。別の道かもしれない`,
       drawn && drawn.added > BEYOND && `道や線路が端まで届かず、${drawn.added.toFixed(1)}km を直線でつないだ`,
       ...move.doubts,
       speedOf({ km, start, end }) > (mode === 'bike' ? CYCLING : MAX_SPEED[mode]) && `${round(km)}km を${Math.round(minutes(start, end))}分で動いたことになる。時刻か手段が違う`,
