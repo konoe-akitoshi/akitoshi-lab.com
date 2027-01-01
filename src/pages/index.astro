@@ -34,7 +34,7 @@ const years = `2024–${new Date().getFullYear()}`;
   </footer>
 
   {/* HPの層。挨拶と、各ページへの入口。最初に目に入るように、縦の真ん中に置く */}
-  <div class="fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-xl bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:gap-3 lg:p-5 z-1001">
+  <div class="fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-[10px] bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:gap-3 lg:p-5 z-1001">
     <p class="trim mt-2 mb-3 lg:mb-4 text-center text-balance text-lg lg:text-2xl">Hi👋 I'm Akitoshi Saeki.</p>
     <a href="/about/" class="entry btn-secondary">
       <Image
@@ -70,7 +70,7 @@ const years = `2024–${new Date().getFullYear()}`;
   .watermark { text-shadow: 0 0 2px rgb(0 0 0 / .5), 0 0 12px rgb(0 0 0 / .45); }
   /* 小さい字は、影を字のすぐ外に濃く付ける */
   footer.watermark { text-shadow: 0 0 1px rgb(0 0 0 / .9), 0 0 3px rgb(0 0 0 / .8), 0 0 8px rgb(0 0 0 / .6); }
-  .entry { text-decoration: none; }
+  .entry { text-decoration: none; border-radius: 6px; }
   /* 絵ごとに余白が違うので、見た目の大きさと中心をそろえる */
   .icon-works { transform: translateX(3%) scale(.92); }
   .icon-gallery { transform: scale(1.06); }
