@@ -23,7 +23,7 @@ const [firstPhoto] = await getBackgrounds();
 
   <header class="watermark fixed top-4 left-4 lg:top-8 lg:left-8 z-1000">
     <a href="https://akitoshi-lab.com/" class="text-white no-underline">
-      <h1 class="trim text-3xl sm:text-4xl font-bold">Akitoshi Lab.</h1>
+      <h1 class="my-1.5 text-3xl sm:text-4xl font-bold">Akitoshi Lab.</h1>
     </a>
   </header>
 
@@ -31,10 +31,9 @@ const [firstPhoto] = await getBackgrounds();
     <p class="trim text-xs lg:text-base">&copy; 2024 Akitoshi Saeki</p>
   </footer>
 
-  {/* HPの層。挨拶と、各ページへの入口。隅に寄せて、写真の空きを1か所にまとめる。
-      広い画面では下端を©にそろえ、狭い画面では©のすぐ上に置く */}
-  <div class="fixed bottom-10 left-4 right-4 ml-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:bottom-8 lg:w-1/4 lg:gap-4 lg:p-5 z-1001">
-    <p class="trim mb-1 text-center text-balance text-lg lg:text-2xl">Hi👋 I'm Akitoshi Saeki.</p>
+  {/* HPの層。挨拶と、各ページへの入口。最初に目に入るように、縦の真ん中に置く */}
+  <div class="fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:gap-4 lg:p-5 z-1001">
+    <p class="trim mt-2 mb-3 text-center text-balance text-lg lg:text-2xl">Hi👋 I'm Akitoshi Saeki.</p>
     <a href="/about/" class="entry btn-secondary">
       <Image
         src={Avatar}
