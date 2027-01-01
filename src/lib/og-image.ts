@@ -33,12 +33,13 @@ const color = { page: '#ffffff', title: '#111827' };
  * - 文章は題名と左を揃えず、余白の内側の幅を黄金比で分ける線まで右へずらす
  * - サイト名は、寄せた幅に合わせず、紙全体の右下の隅に、アイコンごと90度倒して小さく灰色で置く
  * - 文字の大きさは、題名の長さや写真の有無で変えない
- * 写真があれば、題名を左下に、サイト名を対角の右上に置く。サイト名は小さな黒い札に載せ、同じ向きに倒す
+ * 写真があれば、題名を左下に、サイト名を対角の右上に置く。サイト名は小さな黒い札に載せ、同じ向きに倒す。
+ * どちらも紙の余白（margin）の内側に置く。X は画像の角を丸く切るので、端から離しておく
  */
 /** margin は紙の端からの余白、side は写真がないときの題名と文章の左右の余白（左に寄せた黄金らせんが、題名の頭から入って文章へ巻き込む位置） */
 const COVER = { margin: 58, side: 180 };
-/** 写真があるときのサイト名の札。margin は紙の上と右の端から（X は画像の角を丸く切るので離す）。height は倒したあとの幅になる */
-const TAG = { size: 20, height: 44, margin: 40 };
+/** 写真があるときのサイト名の札。height は倒したあとの幅になる */
+const TAG = { size: 20, height: 44 };
 /** 題名は省略しない。maxLines は、文章に重ならずに入る行数 */
 const TITLE = { size: 56, side: 16, maxLines: 4, letterSpacing: 0.03 };
 /** 写真がないときの文章。題名の帯より目立たないよう、細い字を小さく、行間を広く組む */
@@ -198,15 +199,15 @@ function titleBand(title: string, background: string, left: number): Node {
   );
 }
 
-/** アイコンとサイト名。大きさは文字に合わせる */
+/** アイコンとサイト名。大きさは文字に合わせる。lift は字を上げる量（文字の大きさに対する比） */
 const iconSizeOf = (fontSize: number) => Math.round(fontSize * 1.5);
-const siteMark = (icon: string, fontSize: number, style: Style): Node => {
+const siteMark = (icon: string, fontSize: number, style: Style, lift = 0.14): Node => {
   const iconSize = iconSizeOf(fontSize);
   return box(
     { position: 'absolute', alignItems: 'center', gap: Math.round(fontSize * 0.4), fontSize, lineHeight: 1, letterSpacing: '0.03em', ...style },
     { type: 'img', props: { src: icon, width: iconSize, height: iconSize, style: { borderRadius: iconSize } } },
     // 字の上に空きがあり、中央に揃えるとアイコンより下がって見える
-    box({ marginTop: -fontSize * 0.14 }, 'Akitoshi Lab.'),
+    box({ marginTop: -fontSize * lift }, 'Akitoshi Lab.'),
   );
 };
 
@@ -232,16 +233,17 @@ function defaultLayout(post: Post, icon: string, photo: string | undefined): Nod
       box({ position: 'absolute', left: margin, bottom: margin }, title),
       // 左下を軸に右へ倒すと、軸の右下に立つ
       siteMark(icon, TAG.size, {
-        left: OG_SIZE.width - TAG.margin - TAG.height,
-        bottom: OG_SIZE.height - TAG.margin,
+        left: OG_SIZE.width - margin - TAG.height,
+        bottom: OG_SIZE.height - margin,
         height: TAG.height,
-        padding: '0 14px 0 9px',
+        // アイコンの左右の余白（7px）に、上も揃える
+        padding: '0 9px 0 7px',
         whiteSpace: 'nowrap',
         transform: 'rotate(90deg)',
         transformOrigin: 'bottom left',
         background: '#181A1B',
         color: '#ffffff',
-      }),
+      }, 0.19), // 小文字が左に寄って見えるので、札の中では少し右へ出す
     );
   }
   return box(
