@@ -51,11 +51,11 @@ const [firstPhoto] = await getBackgrounds();
       Blog
     </a>
     <a href="/works/" class="entry btn-secondary">
-      <span class="i-codicon:tools w-6 h-6 lg:w-8 lg:h-8"></span>
+      <span class="icon-works i-codicon:tools w-6 h-6 lg:w-8 lg:h-8"></span>
       Works
     </a>
     <a href="/gallery/" class="entry btn-secondary">
-      <span class="i-system-uicons:picture w-6 h-6 lg:w-8 lg:h-8"></span>
+      <span class="icon-gallery i-system-uicons:picture w-6 h-6 lg:w-8 lg:h-8"></span>
       Gallery
     </a>
   </div>
@@ -69,6 +69,9 @@ const [firstPhoto] = await getBackgrounds();
   /* 小さい字は、影を字のすぐ外に濃く付ける */
   footer.watermark { text-shadow: 0 0 1px rgb(0 0 0 / .9), 0 0 3px rgb(0 0 0 / .8), 0 0 8px rgb(0 0 0 / .6); }
   .entry { text-decoration: none; }
+  /* 絵ごとに余白が違うので、見た目の大きさと中心をそろえる */
+  .icon-works { transform: translateX(3%) scale(.92); }
+  .icon-gallery { transform: scale(1.06); }
   .entry:focus-visible, .watermark a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   @media (min-width: 64rem) {
     .entry { gap: 1rem; padding: 1.25rem; }
