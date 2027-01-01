@@ -43,21 +43,21 @@ const years = `2024–${new Date().getFullYear()}`;
         height={32}
         densities={[1, 2]}
         alt=""
-        class="w-6 h-6 rounded-lg lg:w-8 lg:h-8"
+        class="w-6 h-6 rounded-sm"
         priority
       />
       About me
     </a>
     <a href="/blog/" class="entry btn-secondary">
-      <span class="i-carbon:blog w-6 h-6 lg:w-8 lg:h-8"></span>
+      <span class="i-carbon:blog w-6 h-6"></span>
       Blog
     </a>
     <a href="/works/" class="entry btn-secondary">
-      <span class="icon-works i-codicon:tools w-6 h-6 lg:w-8 lg:h-8"></span>
+      <span class="icon-works i-codicon:tools w-6 h-6"></span>
       Works
     </a>
     <a href="/gallery/" class="entry btn-secondary">
-      <span class="icon-gallery i-system-uicons:picture w-6 h-6 lg:w-8 lg:h-8"></span>
+      <span class="icon-gallery i-system-uicons:picture w-6 h-6"></span>
       Gallery
     </a>
   </div>
@@ -76,6 +76,7 @@ const years = `2024–${new Date().getFullYear()}`;
   .icon-gallery { transform: scale(1.06); }
   .entry:focus-visible, .watermark a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   @media (min-width: 64rem) {
-    .entry { gap: 1rem; padding: .75rem 1rem; }
+    /* アイコンの左、上、下の空きを同じにする */
+    .entry { gap: .75rem; padding: 1rem; font-size: 1.125rem; line-height: 1.5rem; }
   }
 </style>
