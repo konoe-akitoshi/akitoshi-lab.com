@@ -13,6 +13,13 @@
   margin-block: 1.5rem;
 }
 
+/* 画面の外の描画を後回しにする。長い旅行記で、組むのにかかる時間が半分になる。
+   リストは、中の項目の余白が外の余白と重ならなくなって広がるので除く */
+.article-body > :not(ul, ol) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 12rem;
+}
+
 /* 本文の改行を、書いたとおりに出す */
 .article-body p {
   white-space: pre-line;
