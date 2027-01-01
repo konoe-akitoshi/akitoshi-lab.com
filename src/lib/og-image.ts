@@ -33,10 +33,12 @@ const color = { page: '#ffffff', title: '#111827' };
  * - 文章は題名と左を揃えず、余白の内側の幅を黄金比で分ける線まで右へずらす
  * - サイト名は、寄せた幅に合わせず、紙全体の右下の隅に、アイコンごと90度倒して小さく灰色で置く
  * - 文字の大きさは、題名の長さや写真の有無で変えない
- * 写真があれば、題名を左下に、サイト名を右下の角の小さな黒い欠けに置く
+ * 写真があれば、題名を左下に、サイト名を対角の右上に置く。サイト名は小さな黒い札に載せ、同じ向きに倒す
  */
 /** margin は紙の端からの余白、side は写真がないときの題名と文章の左右の余白（左に寄せた黄金らせんが、題名の頭から入って文章へ巻き込む位置） */
 const COVER = { margin: 58, side: 180 };
+/** 写真があるときのサイト名の札。margin は紙の上と右の端から（X は画像の角を丸く切るので離す）。height は倒したあとの幅になる */
+const TAG = { size: 20, height: 44, margin: 40 };
 /** 題名は省略しない。maxLines は、文章に重ならずに入る行数 */
 const TITLE = { size: 56, side: 16, maxLines: 4, letterSpacing: 0.03 };
 /** 写真がないときの文章。題名の帯より目立たないよう、細い字を小さく、行間を広く組む */
@@ -228,8 +230,18 @@ function defaultLayout(post: Post, icon: string, photo: string | undefined): Nod
     return box(
       { position: 'relative', width: '100%', height: '100%', backgroundImage: `url(${photo})` },
       box({ position: 'absolute', left: margin, bottom: margin }, title),
-      // X は画像の角を丸く切るので、角の側の余白を広くして文字が欠けないようにする
-      siteMark(icon, 20, { bottom: 0, right: 0, padding: '7px 28px 12px 10px', background: '#181A1B', color: '#ffffff' }),
+      // 左下を軸に右へ倒すと、軸の右下に立つ
+      siteMark(icon, TAG.size, {
+        left: OG_SIZE.width - TAG.margin - TAG.height,
+        bottom: OG_SIZE.height - TAG.margin,
+        height: TAG.height,
+        padding: '0 14px 0 9px',
+        whiteSpace: 'nowrap',
+        transform: 'rotate(90deg)',
+        transformOrigin: 'bottom left',
+        background: '#181A1B',
+        color: '#ffffff',
+      }),
     );
   }
   return box(
