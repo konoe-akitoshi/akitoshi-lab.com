@@ -5,7 +5,7 @@
 import { distance, later, minutes, type Fix, type Mode, type Position } from './geo';
 import type { Records, Stay, Trip } from './trip';
 
-/** 移動の端。滞在していれば、その記録 */
+/** 移動の端。滞在していれば、その記録。at は実際にいた所で、滞在の場所（施設を代表する点）とは離れていることがある */
 export interface End {
   at: Position;
   stay?: Stay;
@@ -46,6 +46,8 @@ const PACE = 4.5;
 const PAUSE = 15;
 /** 記録が抜けていると分かる、離れた距離（km）。これより近ければ、測位の誤差か、場所の中の移動 */
 const LOST = 1;
+/** いた所が、滞在の場所からこれより離れていれば、広い施設を代表する点とみなす（km） */
+const VENUE = 0.25;
 /** 点が、これより長い間なければ、途切れている（分） */
 const SILENCE = 10;
 /** 道のりのこの割合より多くを速すぎる速さで動いていれば、手段の記録が違うとみなす */
@@ -229,20 +231,26 @@ export function joinTrains(moves: Move[]): Move[] {
   return joined;
 }
 
-/** 滞在の場所が、そのとき実際にいた所と、続きの移動の始まりの両方と離れていれば、いた所に直す */
-function settle(stay: Stay, next: Trip | undefined, track: Fix[]): Stay {
+/**
+ * 滞在のとき、実際にいた所。滞在の場所は、施設を代表する点のことがあり、空港のように広いと、いた所から離れている。そのときの点がどれも離れていれば、点のほうを使う。
+ * 点が1つだけなら飛んだのかもしれないので、前後の移動の端もそこにあるときだけ
+ */
+function standing(stay: Stay, edges: Position[], track: Fix[]): Position {
   // 終わる間際の点は、もう次の所のことがある
   const fixes = between(track, stay.start, later(stay.end, -SOON));
-  if (!next || !fixes.length || fixes.some(({ at }) => distance(at, stay.at) < LOST)) return stay;
-  const { at } = fixes[fixes.length >> 1]!;
-  return distance(at, next.from) < LOST ? { ...stay, at } : stay;
+  if (!fixes.length || fixes.some(({ at }) => distance(at, stay.at) < VENUE)) return stay.at;
+  // 一番ほかの点に近い点
+  const spread = (at: Position) => fixes.reduce((sum, fix) => sum + distance(at, fix.at), 0);
+  const { at } = fixes.reduce((best, fix) => (spread(fix.at) < spread(best.at) ? fix : best));
+  const agreed = [...fixes.map((fix) => fix.at), ...edges].filter((p) => distance(p, at) < VENUE).length;
+  return agreed > 1 ? at : stay.at;
 }
 
 export function movesOf({ stays, trips, track }: Pick<Records, 'stays' | 'trips' | 'track'>): Move[] {
   const byTime = <T extends { start: string }>(items: T[]) => items.toSorted((a, b) => minutes(b.start, a.start));
   const fixes = track.toSorted((a, b) => minutes(b.time, a.time));
   const rides = byTime(trips);
-  const rests = byTime(stays).map((stay) => settle(stay, rides.find(({ start }) => minutes(stay.end, start) >= 0), fixes));
+  const rests = byTime(stays).map((stay): Required<End> => ({ stay, at: standing(stay, [rides.findLast(({ end }) => minutes(end, stay.start) >= 0)?.to, rides.find(({ start }) => minutes(stay.end, start) >= 0)?.from].filter((edge) => edge !== undefined), fixes) }));
 
   const moves: Move[] = [];
   let next = 0;
@@ -251,24 +259,23 @@ export function movesOf({ stays, trips, track }: Pick<Records, 'stays' | 'trips'
   for (const [i, trip] of rides.entries()) {
     const [before, after] = [rides[i - 1], rides[i + 1]];
     // この移動の前と後の滞在
-    while (next < rests.length && minutes(rests[next]!.end, trip.start) >= 0) next++;
-    const previous = rests.slice(0, next).filter((stay) => !before || minutes(before.end, stay.start) >= 0);
-    const following = rests.slice(next).filter((stay) => minutes(trip.end, stay.start) >= 0 && (!after || minutes(stay.end, after.start) >= 0));
+    while (next < rests.length && minutes(rests[next]!.stay.end, trip.start) >= 0) next++;
+    const previous = rests.slice(0, next).filter(({ stay }) => !before || minutes(before.end, stay.start) >= 0);
+    const following = rests.slice(next).filter(({ stay }) => minutes(trip.end, stay.start) >= 0 && (!after || minutes(stay.end, after.start) >= 0));
 
     // 滞在が続いていて、離れていれば、その間の移動が抜けている
     const [first, ...others] = before ? previous : previous.slice(-1);
-    let from: End = first ? { at: first.at, stay: first } : (here ?? { at: trip.from });
-    for (const stay of others) {
-      const to: End = { at: stay.at, stay };
+    let from: End = first ?? (here ?? { at: trip.from });
+    for (const to of others) {
       if (distance(from.at, to.at) > LOST) {
-        moves.push(missing(from, to, [from.stay!.start, stay.start, stay.end], fixes));
+        moves.push(missing(from, to, [from.stay!.start, to.stay.start, to.stay.end], fixes));
         from = to;
       }
     }
     // 続けて次の移動が始まるときは、前の終わりより次の始まりのほうが正しい（長い移動は終わりが切れやすい）。どちらも途中の所のことがあるので、点と離れていれば点を信じる
     const recorded = after && minutes(trip.end, after.start) === 0 ? after.from : trip.to;
     const seen = fixes.filter(({ time }) => Math.abs(minutes(time, trip.end)) <= SOON).sort((a, b) => Math.abs(minutes(a.time, trip.end)) - Math.abs(minutes(b.time, trip.end)))[0]?.at;
-    const to: End = following[0] ? { at: following[0].at, stay: following[0] } : { at: seen && distance(seen, recorded) > LOST ? seen : recorded };
+    const to: End = following[0] ?? { at: seen && distance(seen, recorded) > LOST ? seen : recorded };
     moves.push(...split(trip, from, to, fixes, [from.stay?.start ?? trip.start, to.stay?.end ?? trip.end]));
     here = to.stay || (after && minutes(trip.end, after.start) < 1) ? to : undefined;
   }

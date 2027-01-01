@@ -1,7 +1,9 @@
 // 引いた線の、どこまでが記録に裏付けられているか。推測を、確かな線と同じに見せないために使う
-import { distance, type Mode, type Position } from './geo';
+import type { Atlas } from './atlas';
+import { distance, type Position } from './geo';
+import { draw, lengthOf, toLine, type Drawn, type Move } from './route';
 
-/** record: 記録の点に沿っている。guess: 道や線路をたどった推測。unknown: どこを通ったか分からない */
+/** record: 記録の点に沿っている。guess: 点はないが、ほかに通りそうな道がない。unknown: どこを通ったか分からない */
 export type Basis = 'record' | 'guess' | 'unknown';
 export interface Part {
   basis: Basis;
@@ -9,20 +11,22 @@ export interface Part {
   path: Position[];
 }
 
-/** 点と点の間の道のりが、ここまでならその種類とみなす（km）。straight は、ほぼまっすぐで、ほかの道を通りにくいとき */
-type Limit = { any: number; straight: number };
 /**
- * 点の細かい記録から、間の点を抜いて引き直し、2割以上ちがう道になった割合で決めた。record は2割まで、guess は3割まで。
- * 徒歩は 0.5km を超えると半分が外れるので、推測もしない。列車は線路が限られ、20km あいても外れなかった
+ * 点と点の間の道のりが、ここまでなら記録に沿っているとみなす（km）。straight は、ほぼまっすぐで、ほかの道を通りにくいとき。
+ * 点の細かい記録から間の点を抜いて引き直し、2割以上ちがう道になる割合が、2割までに収まる長さにした。列車は線路が限られ、20km あいても外れなかった
  */
-const ON_FOOT: Record<'record' | 'guess', Limit> = { record: { any: 0.6, straight: 1.2 }, guess: { any: 0.6, straight: 1.2 } };
-const DRIVEN: typeof ON_FOOT = { record: { any: 0.6, straight: 1.2 }, guess: { any: 2.5, straight: 4.5 } };
-const RAIL: typeof ON_FOOT = { record: { any: 20, straight: 20 }, guess: { any: Infinity, straight: Infinity } };
-const LIMITS: Record<Mode, typeof ON_FOOT | undefined> = { walk: ON_FOOT, bike: ON_FOOT, car: DRIVEN, taxi: DRIVEN, bus: DRIVEN, train: RAIL, plane: undefined, ship: undefined };
+const ROAD = { any: 0.6, straight: 1.2 };
+const RAIL = { any: 20, straight: 20 };
 /** 道のりが直線のこの倍までなら、ほぼまっすぐ */
 const STRAIGHT = 1.15;
 /** 線からこれより離れた点は、その線の裏付けにならない（km） */
 const BESIDE = 0.2;
+/** 選んだ道を通りにくくしても、この割合より多くが同じ道なら、ほかに通りそうな道がない */
+const ONLY = 0.8;
+/** 線どうしがこれより近ければ、同じ道とみなす（km） */
+const SAME_ROAD = 0.05;
+/** 道のりのこの割合より多くが分からなければ、全部を分からないとする。細切れの線は読めない */
+const MOSTLY = 0.8;
 /** 同じくらい近ければ、先に通る所とみなす（km）。行って戻る道で、帰りの所に飛ばないように */
 const SAME = 0.03;
 
@@ -60,23 +64,62 @@ function spotsOf(path: Position[], points: Position[]): { spot: Spot; point: Pos
   return [...found, { spot: goal, point: path.at(-1)! }];
 }
 
-const order: Basis[] = ['record', 'guess', 'unknown'];
-/** most は、これより確かとはみなさない種類 */
-export function partsOf(mode: Mode, path: Position[], via: Position[], most: Basis): Part[] {
-  const limits = LIMITS[mode];
-  if (!limits || most === 'unknown') return [{ basis: most, path: most === 'unknown' ? via : path }];
+/** path のうち、other と同じ道の割合 */
+function shared(path: Position[], other: Position[]) {
+  let [all, same] = [0, 0];
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1]!, path[i]!];
+    const length = distance(a, b);
+    const steps = Math.max(1, Math.ceil(length / SAME_ROAD));
+    for (let step = 0; step < steps; step++) {
+      const t = (step + 0.5) / steps;
+      all += length / steps;
+      if (toLine([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], other) < SAME_ROAD) same += length / steps;
+    }
+  }
+  return all ? same / all : 1;
+}
+
+/** 続く同じ種類をつなぎ、同じ点の繰り返しを除く */
+function joined(parts: Part[]): Part[] {
+  const all: Part[] = [];
+  for (const { basis, path } of parts) {
+    const before = all.at(-1);
+    if (before?.basis === basis) before.path.push(...path.slice(1));
+    else all.push({ basis, path: [...path] });
+  }
+  return all.map(({ basis, path }) => ({ basis, path: path.map((p) => p.map((n) => Number(n.toFixed(5))) as Position).filter((p, i, points) => i === 0 || i === points.length - 1 || String(p) !== String(points[i - 1])) }));
+}
+
+/** 線を引き、どこまで言い切れるかで分ける。supposed は、移動そのものが見当で、確かとはみなせないとき */
+export async function drawParts(move: Move, atlas: Atlas, supposed = false): Promise<{ drawn?: Drawn; path: Position[]; parts: Part[] }> {
+  const { mode, via } = move;
+  const drawn = await draw(move, atlas);
+  if (!drawn || drawn.most === 'unknown') return { drawn, path: drawn?.path ?? via, parts: [{ basis: 'unknown', path: via }] };
+  const { path } = drawn;
+  const sure = supposed ? 'guess' : drawn.most;
+  if (mode === 'plane' || mode === 'ship') return { drawn, path, parts: [{ basis: sure, path }] };
+
+  const limit = mode === 'train' ? RAIL : ROAD;
   const spots = spotsOf(path, via.slice(1, -1));
+  let other: Position[] | undefined;
   const parts: Part[] = [];
   for (let n = 1; n < spots.length; n++) {
     const [a, b] = [spots[n - 1]!.spot, spots[n]!.spot];
     const length = b.along - a.along;
-    const kind = length <= distance(a.at, b.at) * STRAIGHT ? 'straight' : 'any';
-    const fits = length <= limits.record[kind] ? 'record' : length <= limits.guess[kind] ? 'guess' : 'unknown';
-    const basis = order[Math.max(order.indexOf(fits), order.indexOf(most))]!;
-    const piece = basis === 'unknown' ? [a.at, b.at] : [a.at, ...path.slice(a.i + 1, b.i + 1), b.at];
-    const before = parts.at(-1);
-    if (before?.basis === basis) before.path.push(...piece.slice(1));
-    else parts.push({ basis, path: piece });
+    const piece = [a.at, ...path.slice(a.i + 1, b.i + 1), b.at];
+    let basis: Basis = sure;
+    if (length > limit[length <= distance(a.at, b.at) * STRAIGHT ? 'straight' : 'any']) {
+      // 線路は、両端が決まれば、ほかの道がほとんどない
+      if (mode !== 'train') other ??= (await draw({ ...move, avoid: path }, atlas))?.path ?? path;
+      basis = !other || shared(piece, other) > ONLY ? 'guess' : 'unknown';
+    }
+    parts.push({ basis, path: basis === 'unknown' ? [a.at, b.at] : piece });
   }
-  return parts.map(({ basis, path }) => ({ basis, path: path.filter((p, i) => i === 0 || i === path.length - 1 || String(p) !== String(path[i - 1])).map((p) => p.map((n) => Number(n.toFixed(5))) as Position) }));
+  const unclear = parts.reduce((sum, part) => sum + (part.basis === 'unknown' ? lengthOf(part.path) : 0), 0);
+  const all = parts.reduce((sum, part) => sum + lengthOf(part.path), 0);
+  return { drawn, path, parts: unclear > all * MOSTLY ? [{ basis: 'unknown', path: spots.map(({ spot }) => spot.at) }] : joined(parts) };
 }
+
+/** 分からない所の長さ（km）。直線で測る */
+export const unknownOf = (parts: Part[]) => parts.reduce((sum, { basis, path }) => sum + (basis === 'unknown' ? lengthOf(path) : 0), 0);

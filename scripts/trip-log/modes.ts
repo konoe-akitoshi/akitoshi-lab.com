@@ -15,6 +15,10 @@ const FLIGHT = 100;
 const OVERSEAS = 150;
 /** これより近ければ、歩いたとみる（km） */
 const ON_FOOT = 1.5;
+/** 途中の点がこれより多くなければ、道と線路のどちらに沿っているか比べない */
+const ENOUGH = 3;
+/** 点からの外れの差がこれより小さければ、どちらとも言えない（km） */
+const CLOSER = 0.05;
 /** 線からの点の外れは、ここまで数える（km）。測位の飛びに引かれないように */
 const STRAY = 3;
 /** 車を停めた所と、次に乗った所がこれより近ければ、同じ車とみなす（km） */
@@ -39,28 +43,29 @@ function drivenOf(cars: Trip[]) {
   return driven;
 }
 
+/** その手段で線を引いてみる。off は、点からの外れの平均（km）。時間のうちに着けなければ undefined */
+async function follow(move: Move, mode: 'train' | 'car', atlas: Atlas) {
+  const via = passed({ ...move, mode }, move.from.at, move.to.at);
+  const line = await draw({ mode, via, start: move.start, end: move.end }, atlas).catch(() => undefined);
+  if (!line || line.km > (minutes(move.start, move.end) / 60) * AVERAGE[mode]! || line.added > REACHED) return undefined;
+  const points = move.points.map(({ at }) => Math.min(STRAY, toLine(at, line.path)));
+  return { mode, off: points.reduce((sum, off) => sum + off, 0) / (points.length || 1) };
+}
+
 /** 手段の分からない移動の手段。実際に線を引いてみて、時間のうちに着けて、記録の点に一番近いものを選ぶ */
 async function guess(move: Move, beside: (Mode | undefined)[], ends: [Position, Position], atlas: Atlas): Promise<Mode> {
   const straight = distance(...ends);
-  const time = minutes(move.start, move.end) / 60;
   if (straight < ON_FOOT) return move.unsure === 'recorded' ? move.mode : 'walk';
   if (straight > FLIGHT) {
     const airports = (await atlas.spots(ends.map((at) => ({ at, modes: ['plane'] })))).filter(({ tags }) => TERMINALS.plane!(tags));
     const quiet = !move.points.some(({ at }) => ends.every((end) => distance(end, at) > straight / 5));
     if (quiet && ends.every((end) => airports.some((airport) => away(end, airport) < 3))) return 'plane';
   }
-  const drawn = await Promise.all((['train', 'car'] as const).map(async (mode) => {
-    const via = passed({ ...move, mode }, ...ends);
-    const line = await draw({ mode, via, start: move.start, end: move.end }, atlas).catch(() => undefined);
-    if (!line || line.km > time * AVERAGE[mode]! || line.added > REACHED) return undefined;
-    const points = move.points.map(({ at }) => Math.min(STRAY, toLine(at, line.path)));
-    return { mode, off: points.reduce((sum, off) => sum + off, 0) / (points.length || 1) };
-  }));
-  const [train, car] = drawn;
+  const [train, car] = await Promise.all([follow(move, 'train', atlas), follow(move, 'car', atlas)]);
   if (!train && !car) return straight > OVERSEAS ? 'plane' : 'car';
   if (!train || !car) return (train ?? car)!.mode;
   // 点からの外れに差がなければ、車で動いている途中なら車、ほかは列車
-  if (Math.abs(train.off - car.off) > 0.05) return train.off < car.off ? 'train' : 'car';
+  if (Math.abs(train.off - car.off) > CLOSER) return train.off < car.off ? 'train' : 'car';
   return move.kind === 'IN_PASSENGER_VEHICLE' || beside.includes('car') ? 'car' : 'train';
 }
 
@@ -79,6 +84,16 @@ export async function decideModes(moves: Move[], { cars, homes }: Around, atlas:
   }));
 
   const driven = drivenOf(cars);
+  // 空港の鉄道などは、車やバスと記録されやすい。点が道から外れ、線路に沿っていれば、列車にする
+  await Promise.all(decided.map(async (move) => {
+    if (move.unsure || (move.mode !== 'car' && move.mode !== 'bus') || driven.has(move.source!) || move.points.length <= ENOUGH || distance(move.from.at, move.to.at) < ON_FOOT) return;
+    const train = await follow(move, 'train', atlas);
+    if (!train || train.off > CLOSER) return;
+    const car = await follow(move, 'car', atlas);
+    if (car && car.off - train.off < CLOSER) return;
+    move.notes.push(`記録では${move.mode === 'bus' ? 'バス' : '車'}。点が道から外れ、線路に沿っているので、列車にした`);
+    move.mode = move.recorded = 'train';
+  }));
   const riding = decided.filter((move) => move.mode === 'car' && move.kind === 'IN_PASSENGER_VEHICLE' && !driven.has(move.source!)
     // バスは家の前まで来ない
     && !homes.some((home) => Math.min(distance(home, move.from.at), distance(home, move.to.at)) < DOOR));

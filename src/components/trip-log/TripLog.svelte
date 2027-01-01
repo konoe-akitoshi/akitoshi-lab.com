@@ -64,14 +64,15 @@
     }
     return Object.entries(Object.groupBy(found.reverse(), ({ start }) => start.slice(0, 4))).sort(([a], [b]) => Number(b) - Number(a));
   });
-  const kinds: [Basis, string][] = [['record', '確か'], ['guess', '推測'], ['unknown', '不明']];
-  /** 道筋の言い切れない所が、どれだけあるか。unknown は直線の長さ */
+  const kinds: [Basis, string][] = [['record', '確か'], ['guess', '推測'], ['unknown', '記録なし']];
+  /** 道筋の言い切れない所。unknown は直線の長さなので、あれば距離も言い切らない */
   const vague = ({ parts }: Leg) => {
     const lengths = { record: 0, guess: 0, unknown: 0 };
     for (const { basis, path } of parts) for (let i = 1; i < path.length; i++) lengths[basis] += distance(path[i - 1]!, path[i]!);
     const all = lengths.record + lengths.guess + lengths.unknown || 1;
-    const found = kinds.slice(1).filter(([basis]) => lengths[basis] / all > 0.1).map(([basis, name]) => `${lengths[basis] / all > 0.9 ? '' : '一部'}${name}`);
-    return found.length ? `道筋は${found.join('、')}` : '';
+    const [guess, unknown] = [lengths.guess / all, lengths.unknown / all];
+    const notes = [guess > 0.1 && `道筋は${guess > 0.9 ? '' : '一部'}推測`, unknown > 0.1 && (unknown > 0.9 ? '途中の記録がありません' : '記録のない所があります')].filter(Boolean);
+    return { notes: notes.join('。'), about: unknown > 0.1 };
   };
   const span = (start: string, end: string) => (Date.parse(end) - Date.parse(start)) / DAY + 1;
 
@@ -288,6 +289,7 @@
       <ol>
         {#each rows as row, i (row.raw?.start ?? row.leg!.start)}
           {@const { start, end, mode, km } = row.leg ?? row.raw!}
+          {@const unsure = row.leg && vague(row.leg)}
           {@const changed = row.leg && row.raw && row.leg.mode !== row.raw.mode}
           <li class="leg">
             {#if count > 1 && i > 0 && start.slice(0, 10) !== (rows[i - 1]!.leg ?? rows[i - 1]!.raw)!.start.slice(0, 10)}<h2>{label(start.slice(0, 10))}</h2>{/if}
@@ -296,10 +298,10 @@
               <span class="icon {icons[mode]}" style:color={modes[mode].color} role="img" aria-label={modes[mode].label}></span>
               <span class="what">
                 {#if row.leg}<b>{row.leg.from}</b><b>{row.leg.to}</b>{:else}<span>{modes[mode].label}</span>{/if}
-                {#if row.leg && vague(row.leg)}<span class="small">{vague(row.leg)}</span>{/if}
+                {#if unsure?.notes}<span class="small">{unsure.notes}</span>{/if}
                 {#if changed}<span class="changed"><s>{modes[row.raw!.mode].label}</s> → {modes[mode].label}</span>{/if}
               </span>
-              <span class="km">{round(km)}</span>
+              <span class="km">{unsure?.about ? '約' : ''}{round(km)}</span>
             </button>
             {#if row.checks?.length}
               <details class="small"><summary>自信のない所 {row.checks.length}</summary>{#each row.checks as check}<p>{check.replace(/（-?[\d.]+, -?[\d.]+）/g, '')}</p>{/each}</details>
