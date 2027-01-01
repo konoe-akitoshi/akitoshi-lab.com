@@ -5,12 +5,14 @@
 このフォルダだけで動く。ほかで使うときは、フォルダごと写す。ブラウザでも動き、[補正を試すページ](https://akitoshi-lab.com/lab/trip-log/)（`src/components/trip-log/`）で使っている。
 
 ```ts
-import { buildLog, openGoogle, toGeoJSON } from './trip-log';
+import { buildLog, hideHomes, openGoogle, toGeoJSON } from './trip-log';
 import { overpassAtlas } from './trip-log/overpass';
 
 const records = openGoogle(json)('2024-12-29T08:00', '2024-12-29T23:59');
-const { legs, checks } = await buildLog(records, overpassAtlas('キャッシュのフォルダ'));
-const geojson = toGeoJSON(legs);
+const atlas = overpassAtlas('キャッシュのフォルダ', records.homes);
+const log = await buildLog(records, atlas);
+const geojson = toGeoJSON(log.legs); // 自宅も入っている
+const open = toGeoJSON((await hideHomes(log, records.homes, atlas)).legs); // 公開するとき
 ```
 
 - `legs`: 移動。地名、時刻、手段、距離、線（`path`）を持つ
@@ -22,7 +24,8 @@ const geojson = toGeoJSON(legs);
 | ファイル | すること |
 |---|---|
 | `google.ts` | タイムラインの書き出し（Android と iPhone）を読む |
-| `trip.ts` | 全体の流れ。自宅を最寄りの駅に置き換え、名前と線を付けて1つのログにする |
+| `trip.ts` | 全体の流れ。名前と線を付けて1つのログにする。自宅も記録のまま入る |
+| `homes.ts` | 公開する前に、できたログの自宅を最寄りの駅に置き換える |
 | `moves.ts` | 記録の滞在と移動を、つじつまの合う並びに直す。抜けを補う、混ざった移動を分ける、列車をつなぐ。地図は使わない |
 | `modes.ts` | 手段を決める。バスか車か、抜けた所は何で動いたか |
 | `places.ts` | 地名を付ける |
@@ -44,9 +47,9 @@ const geojson = toGeoJSON(legs);
 | 元 | OpenStreetMap を検索するサーバー（Overpass）。無料の借り物で、続けて使うと断られる | 地図の絵のためのタイル（OpenFreeMap）。固定のファイルを配るだけで、混みにくい |
 | 飛行機 | その日のその便の航跡。なければ、最近の同じ区間の便 | 最短の道で結び、両端を滑走路の向きに合わせる。航跡の配布元が、ブラウザから直接読ませていない |
 | 地名（なければ「〇〇付近」） | 空港の通称（羽田空港）や店の支店名が付く | 正式な名前だけ（東京国際空港） |
-| 外へ伝わる位置 | 立ち寄った所と、車やバスで通った記録の点の位置 | どのタイル（一番細かくて約2km 四方）を見たか |
+| 外へ伝わる位置 | 立ち寄った所と、車やバスで通った記録の点の位置。`homes` に渡した自宅のまわりは、約2km 四方のどこか | どのタイル（一番細かくて約2km 四方）を見たか |
 | 足すもの | なし（Node か Bun の標準の機能） | `@mapbox/vector-tile` と `pbf` |
 
-旅行記8本（75区間）で、線が人の直した版と 0.3km 未満でそろうのは、タイルで57区間。どちらでも自宅の位置は外へ送らない。
+旅行記8本（75区間）で、線が人の直した版と 0.3km 未満でそろうのは、タイルで57区間。どちらも、自宅の正確な位置は外へ送らない。
 
 線と地名を公開するときは、出典を書く: © OpenStreetMap contributors（ODbL）、飛行機は adsb.lol（ODbL）。

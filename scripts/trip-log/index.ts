@@ -3,6 +3,7 @@
 export type { Atlas } from './atlas';
 export { openGoogle } from './google';
 export { buildLog, type Leg, type Log, type Records, type Stay, type Trip } from './trip';
+export { hideHomes } from './homes';
 export { draw, type Drawn, type Move } from './route';
 export { namePlaces, type Place, type Stop } from './places';
 export { format, toGeoJSON } from './geojson';

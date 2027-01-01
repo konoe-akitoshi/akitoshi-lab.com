@@ -135,12 +135,11 @@
       map.place(index, { mode: leg.mode, fixed: leg.path, from: leg.from, to: leg.to });
       return;
     }
-    // 載せなかった区間（自宅と最寄りの駅の間、1本につないだ列車の続き）は、並びから外す
+    // 1本につないだ列車の続きは、並びから外す
     rows = rows.filter(({ leg }) => leg).sort((a, b) => Date.parse(a.leg!.start) - Date.parse(b.leg!.start)).map((row, i) => ({ ...row, checks: data.checks[i] }));
     geojson = data.geojson;
     progress = undefined;
-    if (!rows.length) problem = 'この日は、自宅のまわりの移動だけでした';
-    else overview();
+    overview();
   }
 
   /** 飛行機に合わせると道に沿った様子が見えないので、地上の移動に寄せる */
@@ -214,7 +213,7 @@
           <span class="i-mdi:file-upload-outline" aria-hidden="true"></span>自分のタイムラインを開く
         </button>
         <input bind:this={input} type="file" accept=".json,application/json" hidden onchange={() => { const file = input.files?.[0]; if (file) load(file, file.name); input.value = ''; }} />
-        <p class="small">ファイルはこのブラウザの中だけで読み、どこにも送りません。補正する日は、まわりの地図を取ってくるので、だいたいの場所（約2km 四方）が地図の配信元に伝わります。自宅は最寄りの駅に置き換えます。</p>
+        <p class="small">ファイルはこのブラウザの中だけで読み、どこにも送りません。補正する日は、まわりの地図を取ってくるので、だいたいの場所（約2km 四方）が地図の配信元に伝わります。</p>
         <details class="small">
           <summary>ファイルの書き出し方</summary>
           <p><b>Android</b>　本体の設定 → 位置情報 → 位置情報サービス → タイムライン → タイムライン データをエクスポート</p>
@@ -294,7 +293,7 @@
           {#if !problem}<li>この日の移動の記録はありません。</li>{/if}
         {/each}
       </ol>
-      {#if geojson && rows.length}<button class="text" onclick={save}>GeoJSON で保存</button>{/if}
+      {#if geojson && rows.length}<button class="text" onclick={save}>GeoJSON で保存</button>{#if name}<p class="small">自宅の位置も、記録のまま入ります。</p>{/if}{/if}
     {/if}
   </section>
 </div>

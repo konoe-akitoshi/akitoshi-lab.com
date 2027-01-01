@@ -1,7 +1,7 @@
 // タイムラインの記録から、旅のログの移動を作る。人もAIも挟まず、同じ記録からはいつも同じ形になる。
 // 記録だけでは決まらないこと（バスか車か、店の名前の決め手など）は、決めた値と一緒に「確かめること」として返す
 import type { Atlas } from './atlas';
-import { namePlaces, nearestStation, type Place, type Stop } from './places';
+import { namePlaces, type Place, type Stop } from './places';
 import { draw, type Drawn } from './route';
 import { decideModes } from './modes';
 import { CYCLING, MAX_SPEED, movesOf, passed, speedOf, type End, type Move } from './moves';
@@ -58,9 +58,9 @@ export interface Log {
 }
 
 /** 自宅からこの距離（km）までを、自宅とみなす */
-const HOME_RADIUS = 0.5;
-/** 自宅の最寄りの駅からこれより離れなかった移動は、駅までの行き来とみなす（km） */
-const AROUND = 2;
+const AT_HOME = 0.15;
+/** 自宅の名前 */
+const HOME = '自宅';
 /** 線の長さと記録の距離がこの割合より違えば、どちらかが間違っている */
 const DIFFERENT = 0.2;
 /** 記録の点が、線からこれより離れていれば知らせる（km） */
@@ -80,54 +80,40 @@ interface Edge extends Stop {
 }
 
 /** 移動の両端に、名前を付けるのに要ることを添える */
-function edgesOf(moves: Move[], nearHome: (p: Position) => boolean): [Edge, Edge][] {
+function edgesOf(moves: Move[], homes: Position[]): [Edge, Edge][] {
   const edge = ({ at, stay }: End, modes: (Mode | undefined)[]): Edge => ({
     at,
     modes: modes.filter((mode) => mode !== undefined),
     hours: stay ? minutes(stay.start, stay.end) / 60 : 0,
     night: !!stay && stay.start.slice(0, 10) < stay.end.slice(0, 10) && minutes(stay.start, stay.end) > 180,
-    home: nearHome(at),
+    home: homes.some((home) => distance(home, at) < AT_HOME),
   });
   return moves.map((move, i) => [edge(move.from, [moves[i - 1]?.recorded, move.recorded]), edge(move.to, [move.recorded, moves[i + 1]?.recorded])]);
 }
 
 /** 載せる距離（km）。線が遠回りしていることも、記録が途中で切れていることもある */
-function measure(recorded: number, drawn: Drawn | undefined, straight: number) {
+export function measure(recorded: number, drawn: Drawn | undefined, straight: number) {
   if (!drawn || Math.abs(drawn.km - recorded) <= recorded * DIFFERENT) return { km: recorded };
   if (drawn.km < recorded || recorded < straight) return { km: drawn.km, note: `距離は線に沿って測り直した（記録は${round(recorded)}km）` };
   return { km: recorded, check: `線（${round(drawn.km)}km）が、記録（${round(recorded)}km）より長い。遠回りしているかもしれない` };
 }
 
-/** onLeg は、1区間できるたびに呼ばれる。done は、載せなかったものも含めて済んだ数。途中でやめるときは、ここで投げる */
+/** 自宅も記録のまま入る。公開するものは hideHomes を通す。onLeg は、1区間できるたびに呼ばれる。done は済んだ数。途中でやめるときは、ここで投げる */
 export async function buildLog({ stays, trips, cars, track, homes }: Records, atlas: Atlas, onLeg?: (leg: Leg, done: number, all: number) => void | Promise<void>): Promise<Log> {
-  const nearHome = (p: Position) => homes.some((home) => distance(home, p) < HOME_RADIUS);
   let moves = movesOf({ stays, trips, track });
-
-  // 自宅は、最寄りの駅に置き換える。自宅の位置は、地図を取るときも外へ送らない
-  const home = moves.flatMap(({ from, to }) => [from.at, to.at]).find(nearHome);
-  const station = home && (await nearestStation(home, atlas));
-  if (home && !station) throw new Error('自宅の最寄りの駅が見つかりません。自宅にかからない期間を指定してください');
-  const outward = (p: Position) => (nearHome(p) ? station!.at : p);
-  for (const move of moves) move.points = move.points.filter(({ at }) => !nearHome(at));
   // 手段や地名を決めている間に、要ると分かっている地図を取り始める
   const prepare = (move: Move, via: Position[]) => move.mode !== 'plane' && atlas.prepare?.(move.mode, via);
-  for (const move of moves) if (!move.unsure) prepare(move, passed(move, outward(move.from.at), outward(move.to.at)));
-  moves = await decideModes(moves, { cars, homes, outward }, atlas);
-  const edges = edgesOf(moves, nearHome);
+  for (const move of moves) if (!move.unsure) prepare(move, passed(move, move.from.at, move.to.at));
+  moves = await decideModes(moves, { cars, homes }, atlas);
+  const edges = edgesOf(moves, homes);
   const outside = edges.flat().filter((edge) => !edge.home);
   const places = await namePlaces(outside, atlas);
-  const placeOf = (edge: Edge): Place => (edge.home ? station! : places[outside.indexOf(edge)]!);
+  const placeOf = (edge: Edge): Place => (edge.home ? { name: HOME, at: edge.at, others: [] } : places[outside.indexOf(edge)]!);
 
   // どこを通るかを先に全部決め、残りの地図もまとめて頼む
-  const plans = moves.flatMap((move, i) => {
+  const plans = moves.map((move, i) => {
     const [from, to] = edges[i]!.map(placeOf) as [Place, Place];
-    if (home && edges[i]!.some((edge) => edge.home)) {
-      move.points = move.points.filter(({ at }) => distance(home, at) > distance(home, station!.at));
-      // 自宅と最寄りの駅の間は、載せない。遠くを回って戻った移動は載せる
-      if (distance(from.at, to.at) < HOME_RADIUS && !move.points.some(({ at }) => distance(station!.at, at) > AROUND)) return [];
-      move.notes.push('自宅側は、最寄りの駅から始まる（終わる）形にした');
-    }
-    return [{ i, move, from, to, via: passed(move, from.at, to.at) }];
+    return { i, move, from, to, via: passed(move, from.at, to.at) };
   });
   for (const { move, via } of plans) prepare(move, via);
 

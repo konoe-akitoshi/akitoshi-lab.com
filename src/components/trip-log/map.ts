@@ -9,7 +9,7 @@ export interface Line {
   mode: Mode;
   /** 記録のまま。補正で足された区間にはない */
   raw?: Position[];
-  /** 補正した線。まだか、載せない区間（自宅の近くなど）にはない */
+  /** 補正した線。まだの区間にはない */
   fixed?: Position[];
   from?: string;
   to?: string;

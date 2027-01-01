@@ -68,14 +68,12 @@ interface Around {
   /** バスかもしれない車の移動。期間の外も含めて古い順に */
   cars: Trip[];
   homes: Position[];
-  /** 自宅なら、外へ伝えてよい位置に置き換える */
-  outward: (p: Position) => Position;
 }
 
-export async function decideModes(moves: Move[], { cars, homes, outward }: Around, atlas: Atlas): Promise<Move[]> {
+export async function decideModes(moves: Move[], { cars, homes }: Around, atlas: Atlas): Promise<Move[]> {
   const decided = await Promise.all(moves.map(async (move, i) => {
     if (!move.unsure) return move;
-    const mode = await guess(move, [moves[i - 1]?.mode, moves[i + 1]?.mode], [outward(move.from.at), outward(move.to.at)], atlas);
+    const mode = await guess(move, [moves[i - 1]?.mode, moves[i + 1]?.mode], [move.from.at, move.to.at], atlas);
     if (move.unsure === 'recorded' && mode !== move.mode) move.notes.push('記録の手段では速さが合わないので、地図から選び直した');
     return { ...move, mode, recorded: mode };
   }));
