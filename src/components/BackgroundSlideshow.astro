@@ -100,6 +100,11 @@ const SIZES = '(orientation: portrait) 75vh, max(100vw, 150vh)';
   .dot.active { background: rgba(255,255,255,.45); }
   .dot span { display: none; height: 100%; background: rgba(255,255,255,.7); }
   .dots:not(.changing) .active span { display: block; animation: progress 10s linear forwards; }
+  /* 狭い画面で©と重ならないように */
+  @media (max-width: 22.5rem) {
+    .dots { gap: 4px; }
+    .dot { width: 8px; }
+  }
   @media (min-width: 64rem) {
     .dots { bottom: 36px; right: auto; left: 50%; transform: translateX(-50%); gap: 12px; }
     .dot { width: 24px; }

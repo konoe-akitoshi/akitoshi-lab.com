@@ -6,6 +6,8 @@ import Avatar from '../assets/img/avatar.webp';
 import { getBackgrounds } from '../data/gallery';
 
 const [firstPhoto] = await getBackgrounds();
+// サイトを作り始めた年から、ビルドした年まで
+const years = `2024–${new Date().getFullYear()}`;
 ---
 
 <Layout
@@ -28,7 +30,7 @@ const [firstPhoto] = await getBackgrounds();
   </header>
 
   <footer class="watermark fixed bottom-4 left-4 lg:bottom-8 lg:left-8 z-1000 text-white">
-    <p class="trim text-xs lg:text-base">&copy; 2024 Akitoshi Saeki</p>
+    <p class="trim text-xs lg:text-base">&copy; {years} Akitoshi Saeki</p>
   </footer>
 
   {/* HPの層。挨拶と、各ページへの入口。最初に目に入るように、縦の真ん中に置く */}
