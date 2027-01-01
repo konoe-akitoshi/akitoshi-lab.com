@@ -29,12 +29,12 @@ const [firstPhoto] = await getBackgrounds();
   </header>
 
   <footer class="watermark fixed bottom-4 left-4 lg:bottom-8 lg:left-8 z-1000 text-white">
-    <p class="trim text-xs lg:text-base">&copy; {copyrightYears} Akitoshi Saeki</p>
+    <p class="trim text-xs lg:text-sm lg:text-white/90">&copy; {copyrightYears} Akitoshi Saeki</p>
   </footer>
 
   {/* HPの層。挨拶と、各ページへの入口。最初に目に入るように、縦の真ん中に置く */}
-  <div class="fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:gap-3 lg:p-5 z-1001">
-    <p class="trim mt-2 mb-3 lg:mb-4 text-center text-balance text-lg lg:text-2xl">Hi👋 I'm Akitoshi Saeki.</p>
+  <div class="fixed top-1/2 left-4 right-4 -translate-y-1/2 mx-auto max-w-md flex flex-col gap-2 p-3 rounded-lg bg-black/50 text-white lg:left-auto lg:right-8 lg:w-1/4 lg:gap-3 lg:p-6 z-1001">
+    <p class="trim mt-2 mb-3 lg:mt-1 lg:mb-4 text-center text-balance text-lg lg:text-2xl">Hi👋 I'm Akitoshi Saeki.</p>
     <a href="/about/" class="entry btn-secondary">
       <Image
         src={Avatar}
@@ -42,21 +42,21 @@ const [firstPhoto] = await getBackgrounds();
         height={32}
         densities={[1, 2]}
         alt=""
-        class="w-6 h-6 rounded-[2px]"
+        class="w-6 h-6 lg:w-7 lg:h-7 rounded-[2px]"
         priority
       />
       About me
     </a>
     <a href="/blog/" class="entry btn-secondary">
-      <span class="i-carbon:blog w-6 h-6"></span>
+      <span class="i-carbon:blog w-6 h-6 lg:w-7 lg:h-7"></span>
       Blog
     </a>
     <a href="/works/" class="entry btn-secondary">
-      <span class="icon-works i-codicon:tools w-6 h-6"></span>
+      <span class="icon-works i-codicon:tools w-6 h-6 lg:w-7 lg:h-7"></span>
       Works
     </a>
     <a href="/gallery/" class="entry btn-secondary">
-      <span class="icon-gallery i-system-uicons:picture w-6 h-6"></span>
+      <span class="icon-gallery i-system-uicons:picture w-6 h-6 lg:w-7 lg:h-7"></span>
       Gallery
     </a>
   </div>
@@ -76,6 +76,6 @@ const [firstPhoto] = await getBackgrounds();
   .entry:focus-visible, .watermark a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   @media (min-width: 64rem) {
     /* アイコンの左、上、下の空きを同じにする */
-    .entry { gap: .75rem; padding: 1rem; font-size: 1.125rem; line-height: 1.5rem; }
+    .entry { gap: .875rem; padding: 1.125rem; font-size: 1.25rem; line-height: 1.75rem; }
   }
 </style>
