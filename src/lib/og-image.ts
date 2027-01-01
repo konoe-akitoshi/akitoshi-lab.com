@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { loadDefaultJapaneseParser } from 'budoux';
-import satori, { type Font } from 'satori';
+import satori from 'satori';
 import sharp from 'sharp';
 import { categories } from '../data/blog';
+import { fontFamily, fonts, kanjiShift, widthOf, type Type } from './og-font';
 import { GOLDEN, MARGIN, OG_SIZE, PAGE } from './og-layout';
 import { templateOf, type Post } from './posts';
 
@@ -37,9 +36,9 @@ const color = { page: '#ffffff', title: '#111827' };
 /** 写真があるときのサイト名の札。height は倒したあとの幅になる */
 const TAG = { size: 20, height: 44 };
 /** 題名は省略しない。maxLines は、写真を隠しすぎず、文章にも重ならない行数 */
-const TITLE = { maxLines: 4, letterSpacing: 0.03 };
+const TITLE = { maxLines: 4, weight: 500, spacing: 0.03 } as const;
 /** 写真がないときの文章。題名の帯より目立たないよう、細い字を小さく、行間を広く組む */
-const LEAD = { size: 22, maxLines: 5, gap: 0.9 };
+const LEAD = { size: 22, weight: 400, maxLines: 5, gap: 0.9 } as const;
 
 type Style = Record<string, string | number>;
 type Node = { type: string; props: Record<string, unknown> };
@@ -49,75 +48,57 @@ const box = (style: Style, ...children: (Node | string)[]): Node => ({
   props: { style: { display: 'flex', ...style }, children: children.length === 1 ? children[0] : children },
 });
 
-// 画像の中だけで使うフォント。ページには読み込まない
-const require = createRequire(import.meta.url);
-let fonts: Promise<Font[]> | undefined;
-const loadFonts = () =>
-  (fonts ??= Promise.all(
-    ([400, 500, 700] as const).flatMap((weight) =>
-      ['latin', 'japanese'].map(async (name) => ({
-        name,
-        weight,
-        style: 'normal' as const,
-        data: await readFile(
-          require.resolve(`@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-${name}-${weight}-normal.woff`),
-        ),
-      })),
-    ),
-  ));
-
 /** フォントにない絵文字は、四角く化けるので除く */
 const withoutEmoji = (text: string) =>
   text.replace(/\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u200D]*/gu, '').trim();
 
 const phraseParser = loadDefaultJapaneseParser();
 
-/** 文字の幅の目安（全角を1とする）。英数字は、フォントの平均の幅 */
-const charWidth = (char: string) => (char === ' ' ? 0.28 : /[A-Z]/.test(char) ? 0.63 : char < '\u0100' ? 0.5 : 1);
-const widthOf = (text: string) => [...text].reduce((sum, char) => sum + charWidth(char), 0);
-
 /** 文節に分ける。英単語の間の空白は、前の語に付けて残す */
 const phrasesOf = (text: string) =>
   phraseParser.parse(withoutEmoji(text)).flatMap((phrase) => phrase.match(/\S+\s*|\s+/g) ?? []);
 
-function breakLines(phrases: string[], size: number, maxWidth = TITLE_WIDTH): string[] {
+function breakLines(phrases: string[], type: Type, maxWidth: number): string[] {
   const lines = [''];
   for (const phrase of phrases) {
-    if (lines.at(-1) && widthOf(lines.at(-1) + phrase) * size > maxWidth) lines.push('');
+    if (lines.at(-1) && widthOf(lines.at(-1) + phrase, type) > maxWidth) lines.push('');
     lines[lines.length - 1] += phrase;
   }
   return lines;
 }
 
 /** 最後の行だけ短く残らないよう、行数が増えない範囲で幅を詰めて折り返す */
-function balancedLines(phrases: string[], size: number, maxWidth: number): string[] {
-  let lines = breakLines(phrases, size, maxWidth);
-  for (let width = maxWidth; width > size; width -= size / 2) {
-    const narrower = breakLines(phrases, size, width);
-    if (narrower.length > lines.length || narrower.some((line) => widthOf(line) * size > width)) break;
+function balancedLines(phrases: string[], type: Type, maxWidth: number): string[] {
+  let lines = breakLines(phrases, type, maxWidth);
+  for (let width = maxWidth; width > type.size; width -= type.size / 2) {
+    const narrower = breakLines(phrases, type, width);
+    if (narrower.length > lines.length || narrower.some((line) => widthOf(line, type) > width)) break;
     lines = narrower;
   }
   return lines;
 }
 
 /** maxLines に収まらなければ、最後を「…」で切る */
-function clamp(phrases: string[], size: number, maxLines: number, maxWidth = TITLE_WIDTH): string[] {
-  if (breakLines(phrases, size, maxWidth).length <= maxLines) return phrases;
+function clamp(phrases: string[], type: Type, maxLines: number, maxWidth: number): string[] {
+  if (breakLines(phrases, type, maxWidth).length <= maxLines) return phrases;
   let shown = phrases;
-  while (shown.length > 1 && breakLines([...shown, '…'], size, maxWidth).length > maxLines) shown = shown.slice(0, -1);
+  while (shown.length > 1 && breakLines([...shown, '…'], type, maxWidth).length > maxLines) shown = shown.slice(0, -1);
   return [...shown, '…'];
 }
 
 /** 題名を文節で折り返し、maxLines に収まるいちばん大きい文字で組む。収まらなければ最後を「…」で切る */
 function titleBlock(text: string, maxLines: number, textColor: string): Node {
   const phrases = phrasesOf(text);
-  const fits = (size: number) =>
-    breakLines(phrases, size).length <= maxLines &&
-    phrases.every((phrase) => widthOf(phrase) * size <= TITLE_WIDTH);
-  const size = TITLE_SIZES.find(fits) ?? TITLE_SIZES[TITLE_SIZES.length - 1]!;
+  const types = TITLE_SIZES.map((size): Type => ({ size, weight: 700 }));
+  const type =
+    types.find(
+      (type) =>
+        breakLines(phrases, type, TITLE_WIDTH).length <= maxLines &&
+        phrases.every((phrase) => widthOf(phrase, type) <= TITLE_WIDTH),
+    ) ?? types.at(-1)!;
   return box(
-    { flexWrap: 'wrap', justifyContent: 'center', width: TITLE_WIDTH, fontSize: size, fontWeight: 700, lineHeight: LINE_HEIGHT, color: textColor },
-    ...clamp(phrases, size, maxLines).map((phrase) => box({ whiteSpace: 'pre-wrap', maxWidth: TITLE_WIDTH }, phrase)),
+    { flexWrap: 'wrap', justifyContent: 'center', width: TITLE_WIDTH, fontSize: type.size, fontWeight: type.weight, lineHeight: LINE_HEIGHT, color: textColor },
+    ...clamp(phrases, type, maxLines, TITLE_WIDTH).map((phrase) => box({ whiteSpace: 'pre-wrap', maxWidth: TITLE_WIDTH }, phrase)),
   );
 }
 
@@ -183,18 +164,16 @@ const bandColorOf = (id: string) =>
   `hsl(${createHash('sha256').update(id).digest().readUInt16BE() % 360}, 75%, 75%)`;
 
 /** 題名を折り返す。maxWidth は帯の左右の余白を除いた幅 */
-function titleLines(title: string, size: number, maxWidth: number): string[] {
-  const width = maxWidth / (1 + TITLE.letterSpacing);
-  return balancedLines(clamp(phrasesOf(title), size, TITLE.maxLines, width), size, width).map((line) => line.trimEnd());
-}
+const titleLines = (title: string, type: Type, maxWidth: number) =>
+  balancedLines(clamp(phrasesOf(title), type, TITLE.maxLines, maxWidth), type, maxWidth).map((line) => line.trimEnd());
 
 /** 写真に載せる題名。行の頭を揃え、行の帯どうしはつなげる */
 function photoTitle(title: string, background: string): Node {
-  const size = 56;
+  const type = { ...TITLE, size: 56 };
   const side = 16;
   return box(
-    { flexDirection: 'column', alignItems: 'flex-start', fontSize: size, fontWeight: 500, letterSpacing: `${TITLE.letterSpacing}em`, lineHeight: 1.2, color: color.title },
-    ...titleLines(title, size, OG_SIZE.width - MARGIN * 2 - side * 2).map((line) =>
+    { flexDirection: 'column', alignItems: 'flex-start', fontSize: type.size, fontWeight: type.weight, letterSpacing: `${type.spacing}em`, lineHeight: 1.2, color: color.title },
+    ...titleLines(title, type, OG_SIZE.width - MARGIN * 2 - side * 2).map((line) =>
       box({ padding: `0 ${side}px 8px`, background, whiteSpace: 'pre' }, line),
     ),
   );
@@ -204,27 +183,25 @@ function photoTitle(title: string, background: string): Node {
  * 漢字の見た目の大きさちょうどの箱。行の上下の空きと、最後の字の後ろの字間を含まない。
  * 余白はこの箱の外に足すだけで、見た目どおりに揃う
  */
-function face(text: string, size: number, spacing: number, style: Style = {}): Node {
-  // 漢字の中心は、行の中心より 0.051em 下にある（フォントの ascent 1.16、descent 0.288、漢字の中心 0.385 から）
-  const shift = size * 0.051;
+function face(text: string, { size, weight, spacing = 0 }: Type, style: Style = {}): Node {
   return box(
-    { height: size, fontSize: size, lineHeight: 1, letterSpacing: `${spacing}em`, whiteSpace: 'pre', color: color.title, ...style },
-    box({ position: 'relative', top: -shift, marginRight: -size * spacing }, text),
+    { height: size, fontSize: size, fontWeight: weight, lineHeight: 1, letterSpacing: `${spacing}em`, whiteSpace: 'pre', color: color.title, ...style },
+    box({ position: 'relative', top: -size * kanjiShift(weight), marginRight: -size * spacing }, text),
   );
 }
 
 /** 写真がないときの題名とタグ。岩波文庫の題名と著者名のように、大きい帯のすぐ下に小さい帯を詰めて積む */
 function pageTitle(post: Post, background: string): Node {
-  const size = 50;
+  const type = { ...TITLE, size: 50 };
   const side = 10;
   return box(
     { flexDirection: 'column', alignItems: 'flex-start' },
-    ...titleLines(post.data.title, size, PAGE.size - side * 2).map((line) =>
-      box({ padding: `6px ${side}px`, background }, face(line, size, TITLE.letterSpacing, { fontWeight: 500 })),
+    ...titleLines(post.data.title, type, PAGE.size - side * 2).map((line) =>
+      box({ padding: `6px ${side}px`, background }, face(line, type)),
     ),
     box(
       { flexDirection: 'column', alignItems: 'flex-start', gap: 5, marginTop: 10 },
-      ...post.data.tags.map((tag) => box({ padding: '4px 8px', background }, face(`#${tag}`, 20, 0.02))),
+      ...post.data.tags.map((tag) => box({ padding: '4px 8px', background }, face(`#${tag}`, { size: 20, weight: 400, spacing: 0.02 }))),
     ),
   );
 }
@@ -263,11 +240,11 @@ const siteMark = (icon: string, fontSize: number, style: Style, lift = 0.14): No
 /** 一覧と同じく、説明の最初の一文を「」で囲む。「 の左の空きは詰めて、行の頭を揃える */
 function leadBlock(description: string, maxWidth: number): Node {
   const { size, maxLines, gap } = LEAD;
-  const phrases = clamp(phrasesOf(`${description.split('。')[0]}」`), size, maxLines, maxWidth);
+  const phrases = clamp(phrasesOf(`${description.split('。')[0]}」`), LEAD, maxLines, maxWidth);
   return box(
     { flexDirection: 'column', gap: size * gap },
-    ...balancedLines(phrases, size, maxWidth).map((line, i) =>
-      face((i === 0 ? '「' : '') + line.trimEnd(), size, 0, { marginLeft: i === 0 ? -size / 2 : 0 }),
+    ...balancedLines(phrases, LEAD, maxWidth).map((line, i) =>
+      face((i === 0 ? '「' : '') + line.trimEnd(), LEAD, { marginLeft: i === 0 ? -size / 2 : 0 }),
     ),
   );
 }
@@ -304,7 +281,7 @@ function defaultLayout(post: Post, icon: string, photo: string | undefined): Nod
     ),
     box(
       { position: 'absolute', left: PAGE.left, bottom: MARGIN },
-      category ? face(category.label, 24, 0.1, { fontWeight: 700, color: rgbOf(category.color) }) : '',
+      category ? face(category.label, { size: 24, weight: 700, spacing: 0.1 }, { color: rgbOf(category.color) }) : '',
     ),
     // 右下を軸に右へ倒すと、高さ（アイコンの大きさ）の分だけ軸の右に出る
     siteMark(icon, 18, {
@@ -394,8 +371,7 @@ export const renderTagOgImage = async (tag: string, posts: Post[]) =>
   renderImage(titleLayout(`#${tag}`, await loadAvatar(), await collage(posts)));
 
 async function renderImage(layout: Node): Promise<Buffer> {
-  const fonts = await loadFonts();
-  const root = box({ width: '100%', height: '100%', fontFamily: 'latin, japanese' }, layout);
+  const root = box({ width: '100%', height: '100%', fontFamily }, layout);
   const svg = await satori(root as Parameters<typeof satori>[0], { ...OG_SIZE, fonts });
   return sharp(Buffer.from(svg)).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
 }

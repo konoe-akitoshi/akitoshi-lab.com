@@ -36,11 +36,21 @@ export default defineConfig({
         }
       `,
     },
+    {
+      // 日本語の組み方。字の幅や位置を見積もらず、ブラウザに任せる。対応していないブラウザでは今までの組み方になる。
+      // 小さい「っ」などを行の頭に置かない、最後の行に1〜2文字だけ残さない。
+      // 見出しは文節で折り返す
+      getCSS: () => `
+        body { line-break: strict; text-wrap: pretty; }
+        h1, h2, h3, h4 { word-break: auto-phrase; text-wrap: balance; }
+      `,
+    },
   ],
   theme: {
-    // presetWind4 の既定に、日本語の Noto Sans JP を加えたもの（等幅は既定のまま）
+    // 端末のフォントで表示する。既定の先頭の system-ui は、Windows で字の幅を詰めたメニュー用の書体になるので外し、
+    // 欧文は OS の書体、日本語は本文用の書体を選ぶ（Apple の端末は -apple-system で両方決まる）。等幅は既定のまま
     font: {
-      sans: 'ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans JP",sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji"',
+      sans: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans JP","Yu Gothic Medium",Meiryo,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji"',
     },
     // 'theme(colors.gray.50)' のような文字列は変換されず、無効な CSS のまま出力される。値そのものを渡す
     colors: {

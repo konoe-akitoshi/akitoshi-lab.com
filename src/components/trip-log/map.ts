@@ -40,7 +40,8 @@ const ease = (t: number) => 1 - (1 - t) ** 3;
 
 export function openMap(container: HTMLElement, onPick: (date: string) => void) {
   const paper = paletteOf(container);
-  const ink = getComputedStyle(container).getPropertyValue('--ink').trim();
+  const computed = getComputedStyle(container);
+  const ink = computed.getPropertyValue('--ink').trim();
   const style = styleOf(paper);
   const map = new maplibregl.Map({
     container,
@@ -61,7 +62,7 @@ export function openMap(container: HTMLElement, onPick: (date: string) => void) 
     maxZoom: 17,
     dragRotate: false,
     attributionControl: { compact: true },
-    localIdeographFontFamily: 'sans-serif',
+    localIdeographFontFamily: computed.fontFamily,
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
