@@ -24,8 +24,9 @@ const WEIGHTS: Partial<Record<Mode, Record<string, number>>> = {
   car: DRIVEN,
   taxi: DRIVEN,
 };
-/** 記録の線から TOLERANCE（km）より離れた道は通りにくくする。さらに FAR（km）離れると、AVOID 倍だけ重さが増す */
+/** 記録の線から TOLERANCE（km）より離れた道は通りにくくする。さらに FAR（km）離れると、AVOID 倍だけ重さが増す。点の間があいた所の線は、ただの直線で、道は曲がっているので、あいた距離の BOW 倍までは離れてもよい */
 const TOLERANCE = 0.05;
+const BOW = 0.5;
 const FAR = 0.5;
 const AVOID = 2;
 /** 道の点の間が長いと、乗り降りする所や線路の間をつなぐ所を選べないので、両端のまわりと線路には、この間隔（km）で点を足す */
@@ -79,7 +80,9 @@ function findRoute(ways: Way[], mode: Mode, via: Position[], avoid?: Position[])
   const numbers = new Map<number, number>();
   /** 一番通りやすい道の、1km あたりの重さ */
   let lightest = 1;
-  const near = nearby(via, TOLERANCE + FAR);
+  /** via の線分ごとの、離れてもよい距離 */
+  const slack = via.map((p, i) => Math.max(TOLERANCE, i ? distance(via[i - 1]!, p) * BOW : 0));
+  const near = nearby(via, Math.max(...slack) + FAR);
   const avoided = avoid && nearby(avoid, SAME_ROAD);
   const ends = [via[0]!, via.at(-1)!];
   for (const { nodes, geometry, tags } of ways) {
@@ -103,12 +106,12 @@ function findRoute(ways: Way[], mode: Mode, via: Position[], avoid?: Position[])
       const passing = new Set<number>();
       if (via.length > 2) {
         // 記録の線から離れた道は通りにくくする
-        let off = FAR + TOLERANCE;
+        let off = FAR;
         for (const i of near(there, here)) {
-          off = Math.min(off, toSegment(middle, via[i - 1]!, via[i]!));
+          off = Math.min(off, toSegment(middle, via[i - 1]!, via[i]!) - slack[i]!);
           for (const point of [i - 1, i]) if (point > 0 && point < via.length - 1) passing.add(point - 1);
         }
-        cost *= 1 + (Math.max(0, off - TOLERANCE) / FAR) * AVOID;
+        cost *= 1 + (Math.max(0, off) / FAR) * AVOID;
       }
       const parts = length > STEP && (mode === 'train' || ends.some((p) => toSegment(p, there, here) < STATION)) ? Math.ceil(length / STEP) : 1;
       let previous = last;
